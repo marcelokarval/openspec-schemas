@@ -5,43 +5,64 @@
 This bundle connects [OpenSpec](https://github.com/Fission-AI/OpenSpec)
 artifacts with [Superpowers](https://github.com/obra/superpowers) planning and
 execution discipline. The schema remains prompt guidance, not runtime enforcement.
-OpenSpec 2.0.0 and Superpowers 7.0.2 are source-review targets only: no
-end-to-end compatibility, agent execution, or CLI validation is claimed.
+The source-version manifest selects OpenSpec 2.4.1 for CI and records Superpowers
+v7.1.0 as a source reference. Local CLI validation is distinct from hosted CI;
+neither establishes end-to-end compatibility or live agent execution.
 
 ## Preflight and verification
 
 From an authorized workspace, select an explicit Git repository root, ancestor
 base, and existing change directory. No remote is required. Paths are arguments,
-not shell fragments; quote them. Replace `<bundle>` with this bundle's path:
+not shell fragments; quote them. Replace `<bundle>` with this bundle's path.
+For a 2.1 change, require coverage on every command:
 
 ```sh
-python3 -B '<bundle>/scripts/bridge_guard.py' preflight --repo '<repo>' --base '<base>' --change '<change>'
-python3 -B '<bundle>/scripts/bridge_guard.py' candidate --repo '<repo>' --base '<base>' --change '<change>'
-python3 -B '<bundle>/scripts/bridge_guard.py' verify --repo '<repo>' --base '<base>' --change '<change>'
+python3 -B '<bundle>/scripts/bridge_guard.py' preflight --repo '<repo>' --base '<base>' --change '<change>' --require-coverage
+python3 -B '<bundle>/scripts/bridge_guard.py' candidate --repo '<repo>' --base '<base>' --change '<change>' --require-coverage
+python3 -B '<bundle>/scripts/bridge_guard.py' verify --repo '<repo>' --base '<base>' --change '<change>' --require-coverage
 ```
+
+Legacy callers not requesting 2.1 omit `--require-coverage` and retain historical
+semantics; a marked receipt alone does not establish coverage. Do not infer 2.1
+qualification from successful legacy or marked checks lacking coverage.
 
 Preflight requires nonempty brainstorm, proposal, design, tasks, plan and at least
 one nested `specs/**/spec.md`. Missing files STOP: do not reconstruct from conversation.
 Creating or transferring a workspace requires separate authorization and another
 preflight. Tasks use unique `- [ ] 1.1 description` IDs; plan steps reference
-those IDs and record observed RED/GREEN and review candidate identity.
+those IDs and record test observations and review candidate identity. Use
+RED/GREEN for behavior changes; see [pure characterization](#pure-characterization)
+for the test-only evidence format.
 
 After implementation run candidate. Put its candidate digest alone in
 `verify.md` under `## Candidate`. Under `## Mandatory checks` put exactly the
 three lines `- [x] structural`, `- [x] tests`, `- [x] review` when each is
 actually evidenced. Under `## Overall Decision`, use only `- [x] PASS` after
-all mandatory work and gaps are resolved. Other states are not PASS. Then run
-verify. Before preflight create `candidate-manifest.json` in the change, for
+all mandatory work and gaps are resolved. Other states are not PASS. Obtain and
+record a favorable independent review of this exact candidate and the actual
+evidence, then run verify. Write an evidence-based retrospective and
+repeat verify with the same repository, base, change and arguments; for 2.1 both
+runs use `--require-coverage` and require complete scoped coverage. Require the
+same candidate and verdict on both runs; stop on failure or drift. If the 2.1
+inventory covers the retrospective, plan its exclusion and disposition before
+candidate freeze, using the conditions below. Before preflight create
+`candidate-manifest.json` in the change, for
 example `{"paths":[{"path":"src/new.py","state":"present"},{"path":"src/old.py","state":"absent"}]}`.
 Paths are explicit repository-relative files, including relevant ignored files.
 Preflight permits planned additions to be absent and planned deletions to exist;
 candidate and verify require present files to exist and absent paths not to exist.
 Existing parent components cannot be symlinks. The preflight digest is provisional.
 Do not list reports or files within the change. The owner and reviewer must
-check manifest completeness: omitted files and future additions are not detected.
+check manifest completeness. On the historical route, omitted files and future
+additions are not detected; 2.1 reconciles the declared authorized scope and
+fails on known omissions or uncertainty, not on unspecified out-of-scope files.
 Base, HEAD, manifest, named files and required planning/specs are bound. Symlink
 components and unsupported file types are rejected. Post-verification reports
-are excluded, so writing a retrospective does not invalidate the candidate.
+are excluded. When the 2.1 inventory covers the retrospective by file or directory,
+creating it after the candidate preserves identity only when it is a regular file at
+this change's exact retrospective path, explicitly excluded with a disposition
+`before: absent` and `mode: null`, absent from the index including intent-to-add,
+and no other bound inputs drift. Other cases can invalidate or block the candidate.
 Changes to covered bytes invalidate the digest. The guard checks formats and freshness, not whether tests ran, whether
 review was independent, semantic completeness, or human acceptance.
 
@@ -53,13 +74,79 @@ task ID):
 {"candidate":"<digest>","tasks":[{"id":"1.1","plan":"1.1","red":{"command":"test command","outcome":"expected_failure","details":"expected assertion"},"green":{"command":"test command","outcome":"passed","details":"all checks passed"}}],"structural":{"command":"validation command","result":"pass"},"review":{"reviewer":"independent reviewer identity","status":"pass","candidate":"<digest>"},"unresolved":[]}
 ```
 
-RED and GREEN outcomes require these exact enums; details must not contradict
-GREEN. Plan headings may be `## Task 1.1` or `## Task 1.1: Title`, with no uncompleted plan
+RED and GREEN outcomes require these exact enums. Existing `details` records
+remain supported: a reported RED must identify an expected assertion failure,
+and recognized execution reports must agree with the outcome. For example,
+`Ran 12 tests: 12 passed, 0 errors` is valid GREEN but `Ran 0 tests, OK` is not.
+The legacy `passed; asserted existing SQLite error: no such table: example`
+spelling remains readable; `asserted` does not turn a runner failure or a skipped
+run into a domain observation. The guard recognizes common execution summaries
+and assertion reports, not the meaning of arbitrary legacy prose. Within a
+single observation, it reconciles recognized totals, result counts, status,
+and exit codes, including multiline `unittest` output and recognized `pytest`
+summaries with or without separators or elapsed time. `no tests ran` or zero
+collection contradicts a reported run. Positive collection is compatible with
+valid results in the same observation, but cannot establish execution on its own.
+Reported execution cannot exceed the selection, or collection minus deselections
+when no selection count is shown. Reported collection errors or skips are invalid.
+Warnings and deselections do not count as test results. A pass tally without a
+failure tally cannot support RED, even with an assertion and no explicit total.
+A reported `0 errors` does not negate a failure, skip, or nonzero exit. These
+checks also apply to both observations of pure characterization.
+
+For new evidence, prefer `execution` in place of `details`. Put the conclusion
+of the runner in `execution` and the optional domain observation in `observation`:
+
+```json
+{"command":"python -m unittest test_example","outcome":"passed","execution":{"state":"completed","tests":12,"passed":12,"failed":0,"errors":0,"skipped":0,"exit_code":0},"observation":"One case asserted SQLite error: no such table: example"}
+```
+
+The completed run needs a positive, consistent test count and no errors or
+skips. `passed` requires every test to pass and exit code zero. For
+`expected_failure`, report exactly one failing test, a positive exit code,
+and a nonempty `assertion` object in `execution` with distinct `expected` and
+`actual` strings. The optional `observation` never replaces an execution field
+or the RED assertion. Both observation forms are self-reports; the guard checks
+their consistency, not whether a command ran. Independent review checks the
+actual runner output and assertion. Plan headings may be `## Task 1.1` or `## Task 1.1: Title`, with no uncompleted plan
 checkboxes. The guard rejects conflict markers such as FAIL and NOT VERIFIED in
 the verification report; use separate records for prior failed attempts. JSON
 records remain assertions requiring independent examination. Individual files
 are bounded to 4 MiB. The legacy guard fence syntax allows 0–3 leading spaces.
 Marked artifacts require fence openers in column 0.
+
+### Pure characterization
+
+Use `- Test evidence: characterization` in a marked task microcontract only for
+a task that adds or updates tests/fixtures for behavior already present at the
+explicit Git base. Never use it for a behavior change, a mixed test/implementation
+task, or a linked rule scenario. Such tasks still require genuine RED/GREEN.
+Legacy plans retain the existing format; ordinary marked tasks need no new field.
+
+Declare the exact test/fixture files in `Write paths`, give each exclusive
+ownership, and list them in `candidate-manifest.json` as `present`. `planning`
+checks ownership without a manifest and rejects both exact and ancestor/descendant
+overlaps involving characterization. It reports both paths, task IDs and owners.
+The Git-backed guard phases also check manifest coverage and declared `present`
+states; `candidate` and `verify` require those files to exist. In a mixed
+candidate, map every manifest path to a task and put behavior changes in separate
+RED/GREEN tasks. Run the same command with identical test and fixture content
+against the implementation at the explicit base and at the candidate. Both
+runs must pass. Record each using `execution` and optional `observation`, or
+the compatible `details` wire. Example using the legacy observation wire
+(the outer evidence object still binds the candidate and the other checks):
+
+```json
+{"id":"1.1","plan":"1.1","characterization":{"base":"<resolved Git base commit>","baseline":{"command":"run the fixture test","outcome":"passed","details":"observed existing result"},"candidate":{"command":"run the fixture test","outcome":"passed","details":"observed same result"}}}
+```
+
+For a candidate with characterization tasks, add `"characterization_tasks":["1.1"]`
+to `review`, listing exactly those task IDs. The independent reviewer checks
+the complete delta, test-only scope, unchanged asserted behavior, and both
+actual results before giving `pass`. The guard checks the typed records,
+declared paths and identity; it does not execute the command or infer that a
+path or its delta only contains tests. Missing scope or proof blocks acceptance;
+do not manufacture a RED for observed existing behavior.
 
 Map skills to observed native names, e.g. `brainstorming` or
 `superpowers:brainstorming`, and record actual invocation. Supported subagent
@@ -111,19 +198,26 @@ checkboxes are rejected. Documentation list items such as `- [Design](design.md)
 Define `notes` as a Markdown link reference; the checker does not resolve link
 destinations. The checker also rejects blank prompts, placeholders such as `TBD`,
 and conflicting declarations.
-Before handing off a new plan and after refining it, run:
+Before handing off a new 2.1 plan and after refining it, run:
 
 ```sh
-python3 -B '<bundle>/scripts/bridge_guard.py' planning --change '<change-dir>'
+python3 -B '<bundle>/scripts/bridge_guard.py' planning --change '<change-dir>' --require-coverage
 ```
 
 Without rule opt-in, `planning` reads the task contract in `plan.md` and
 `tasks.md`. Rule planning also reads the delta specs. No candidate manifest is
-needed. For a canonical rule outside the change, use the containing Git root:
+needed. When a spec uses `Rule reference`, or coverage names a guard-bound
+canonical input outside its inventory, provide the containing Git root:
 
 ```sh
-python3 -B '<bundle>/scripts/bridge_guard.py' planning --repo '<repo>' --change '<change-dir>'
+python3 -B '<bundle>/scripts/bridge_guard.py' planning --repo '<repo>' --change '<change-dir>' --require-coverage
 ```
+
+For an existing marked pre-2.1 plan not requesting coverage, omit
+`--require-coverage`; do not migrate it implicitly or treat a missing or invalid
+required declaration as a legacy fallback. For `project --phase planning`,
+use the same `--repo` and `--require-coverage` selections as the successful
+planning receipt, along with its current snapshot and confirmed holds.
 
 The resolved bundle's `scripts/bridge_guard.py --help` defines the CLI.
 `planning` requires `Bridge task contract: 1` in every plan it validates.
@@ -181,17 +275,68 @@ in the affected surviving capability and reference the shared decision.
   `"rule_scenarios":[{"rule":"BR-LIMIT","scenario":"AC-OVER","proof":"policy_test"}]`,
   one entry per pair. Characterization alone cannot prove intended policy.
 
-Before dispatch, remove `rule_blocked_tasks` from the DAG's dependency-ready
-IDs and exclude all their transitive consumers. Recompute the independent batch
-from remaining ready IDs, respecting reservations, actual inputs, resource and
-write conflicts, and grants. Leave the DAG unchanged; `Next front` alone is
-insufficient. A localized block can pass planning but prevents final verification.
+Before dispatch use the qualified projection below: it incorporates the guard's
+`rule_blocked_tasks`, confirmed decision holds and their transitive consumers
+before selecting a batch. A localized rule block can pass planning but prevents
+final verification. Independently check actual inputs, reservations and grants.
 
 Execution consumes and rechecks the approved plan. If a material input, decision,
 or scope is missing, return the affected front to planning for refinement. Keep
 unaffected work eligible when independently ready, free of conflicts, and
 authorized; do not bypass a failed guard. Neither checker replaces Superpowers
 or native orchestration.
+
+## Qualified coverage and projection
+
+Before freezing, plan the retrospective's exclusion and disposition when its
+path is inventoried; follow [Preflight and verification](#preflight-and-verification)
+for Verify → retrospective → repeat Verify and the applicable conditions.
+
+For a new coverage-aware plan, add the visible `## Candidate coverage` section
+and version-1 JSON from the [plan template](templates/plan.md). Each slice names
+stable task IDs, literal inventory boundaries, mandatory read-only inputs, exact
+outputs and justified exclusions; where necessary use owner-bound dispositions as
+described in the template. Inventory and reads do not grant write authority.
+The guard reconciles base, HEAD, index and worktree within the declared boundary;
+it cannot establish completeness outside it. Preflight may report `planned` for
+correctly declared future additions or deletions. Candidate and Verify need
+`complete`; known omissions yield `incomplete`, while unresolved ownership,
+inventory or drift yields `indeterminate`, including any known omissions. Verify
+binds the result to the candidate and independently supplied evidence; it does not
+execute tests or authenticate a reviewer.
+
+Spec discovery is bounded to 8,192 visited entries (including unselected siblings),
+depth 32, at most 512 specs and 32 MiB aggregate; artifact files are at most 4 MiB
+each. A bound or unstable input fails closed, not a proof of absence. Resolved
+canonical guard inputs need no duplicate manifest entry. A characterization task's
+ID, owner and exclusive test/fixture write paths are different facts; mandatory
+read-only inputs do not become writes. Characterization never substitutes for a
+behavioral RED/GREEN or linked rule proof.
+
+Run the matching guard phase first, adding `--require-coverage` for 2.1; Apply
+uses `preflight --repo <repo> --base <base> --change <change> --require-coverage`.
+After successful marked `planning` or `preflight`, take that receipt's snapshot ID.
+The decision owner must reconcile holds for that exact change, phase and snapshot.
+Then use the resolved bundle (substitute real paths and IDs):
+
+```sh
+python3 -B '<bundle>/scripts/bridge_guard.py' project --phase preflight --repo '<repo>' --base '<base>' --change '<change-dir>' --require-coverage --snapshot '<snapshot-id>' --holds-for '<snapshot-id>' --hold '<task-id>' --format ascii
+```
+
+Omit `--hold` only when the owner has confirmed the set empty. Missing, unresolved,
+stale or mismatched confirmation means no usable front; do not stamp old decisions
+with a new ID. For a planning receipt use `--phase planning` and its corresponding
+inputs. `mermaid` and `json` render the same projection. The guard phase runs again;
+stale snapshot, failed preflight or invalid inputs stop the whole route. The projector
+removes rule blocks and holds before selection, retains `[~]` reservations, and
+does not modify DAG edges. Its front is advisory, not authorization or acceptance.
+
+For Apply, only a successful unmarked legacy preflight with no 2.1 requirement and explicit
+`projection_mode=legacy_unqualified` permits the historical `task_dag.py` view below.
+It has no qualified snapshot or usable Apply batch. Missing coverage, malformed or
+unsupported declarations, and failed qualified projections never fall back. The
+fork is the producer; adapting an external consumer and proving its installed pin
+are separate work, not implied by these instructions.
 
 ## Task dependency projection
 
@@ -217,8 +362,10 @@ just the dependency lines in two task sections:
 
 The DAG is derived from the plan and task checkboxes, not a new source of
 authority. For multitask work, present the ASCII DAG, a task table, and the next
-front by default. Generate the ASCII projection (the default) or optionally
-Mermaid from the same generator:
+front by default. The standalone DAG can also inspect a supported marked plan as
+an unqualified diagnostic: it has no current guard or confirmed holds and is not
+an Apply fallback or a usable qualified batch. The same command renders the
+historical view on the explicitly unqualified legacy Apply route:
 
 ```sh
 python3 -B "<bundle>/scripts/task_dag.py" --change "<change-dir>"
@@ -242,10 +389,11 @@ ASCII table, `checked` means marked with consistent declared predecessors;
 view, `Next front` lists all `ready` IDs and makes no resource claim. `[~]`
 neither proves execution nor releases a successor.
 
-For marked plans, `Dependency ready` shows all ready IDs. `Declared conflicts`
+For qualified marked plans, `Dependency ready` shows all ready IDs. `Declared conflicts`
 reports shared write paths (including a declared path and its descendants) and
 shared resource IDs across tasks, separately from DAG edges. `Next front` is a
-deterministic batch: reserve all `[~]` claims, then consider ready IDs in numeric
+deterministic batch: exclude confirmed holds, rule blocks and their consumers,
+reserve all `[~]` claims, then consider remaining ready IDs in numeric
 order and skip any that collide with a reservation or a selected ID. Mermaid
 reports the same batch and collisions as comments, never as edges. The batch
 covers declared conflicts only. Read the plan and check actual inputs, claims,

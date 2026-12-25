@@ -22,7 +22,7 @@
 
 ## 安裝
 
-v2 合約與遷移限制見 [`superpowers-bridge/README.zh-TW.md`](./superpowers-bridge/README.zh-TW.md)。安裝須另行授權。
+候選範圍、合格投影、舊版限制與 v2 合約見 [bridge 說明](./superpowers-bridge/README.zh-TW.md#合格的涵蓋範圍與投影)。此本地 fork 不代表相容性或外部 consumer 已獲驗收。安裝須另行授權。
 
 ## Roadmap
 

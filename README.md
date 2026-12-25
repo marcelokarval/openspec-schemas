@@ -21,7 +21,11 @@ Benefits:
 
 ## Install
 
-See [`superpowers-bridge/README.md`](./superpowers-bridge/README.md) for the v2 contract and migration limits. Installation requires separate authorization.
+See [`superpowers-bridge/README.md`](./superpowers-bridge/README.md#qualified-coverage-and-projection) for the coverage-aware candidate and projection route, legacy limits and the v2 contract. This local fork is not an accepted compatibility or external-consumer claim. Installation requires separate authorization.
+
+## Development checks
+
+See [strict Python typing and offline regression](./tests/README.md).
 
 ## Roadmap
 

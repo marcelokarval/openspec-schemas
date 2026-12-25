@@ -4,47 +4,100 @@
 
 本套件結合 [OpenSpec](https://github.com/Fission-AI/OpenSpec) 文件與
 [Superpowers](https://github.com/obra/superpowers) 規劃及執行紀律。schema
-只是提示指引，不是執行期強制機制。OpenSpec 2.0.0 與 Superpowers 7.0.2
-僅為原始碼審視目標，不宣稱端到端相容、agent 執行或 CLI 驗證。
+只是提示指引，不是執行期強制機制。來源版本清單選定 CI 使用 OpenSpec 2.4.1，
+並記錄 Superpowers v7.1.0 作為來源參考。本地 CLI 驗證與託管 CI 是不同證據；
+兩者皆不代表端到端相容或實際 agent 執行。
 
 ## 前置檢查與驗證
 
 使用已授權工作區，明確指定 Git repository 根目錄、祖先 base 與現有 change
-目錄；不需要 remote。路徑應引用為參數，勿作為 shell 片段。替換 `<bundle>`：
+目錄；不需要 remote。路徑應引用為參數，勿作為 shell 片段。替換 `<bundle>`；
+2.1 的每個指令都須要求 coverage：
 
 ```sh
-python3 -B '<bundle>/scripts/bridge_guard.py' preflight --repo '<repo>' --base '<base>' --change '<change>'
-python3 -B '<bundle>/scripts/bridge_guard.py' candidate --repo '<repo>' --base '<base>' --change '<change>'
-python3 -B '<bundle>/scripts/bridge_guard.py' verify --repo '<repo>' --base '<base>' --change '<change>'
+python3 -B '<bundle>/scripts/bridge_guard.py' preflight --repo '<repo>' --base '<base>' --change '<change>' --require-coverage
+python3 -B '<bundle>/scripts/bridge_guard.py' candidate --repo '<repo>' --base '<base>' --change '<change>' --require-coverage
+python3 -B '<bundle>/scripts/bridge_guard.py' verify --repo '<repo>' --base '<base>' --change '<change>' --require-coverage
 ```
+
+未要求 2.1 的舊版呼叫可省略 `--require-coverage`，保留歷史語意；只有 marked 收據不代表涵蓋完整。
+沒有 coverage 的舊版或 marked 檢查成功，不等於 2.1 合格。
 
 前置檢查要求非空 brainstorm、proposal、design、tasks、plan，以及至少一個
 `specs/**/spec.md`。缺少即停止，不得由聊天內容重建。建立或轉移工作區須另行
 授權並重新檢查。tasks 使用唯一的 `- [ ] 1.1 說明` 穩定 ID；plan 需引用該 ID，
-記錄實際 RED/GREEN 與審查 candidate 身分。
+記錄實際測試結果與審查 candidate 身分。行為變更須記錄 RED/GREEN；只描述既有行為
+的測試可依下節使用不同證據格式。
 
 實作後執行 candidate，將 candidate 摘要單獨放在 `verify.md` 的
 `## Candidate`。實際取得證據後，在 `## Mandatory checks` 放置三行
 `- [x] structural`、`- [x] tests`、`- [x] review`。必要工作與缺口都解決後，
-`## Overall Decision` 僅使用 `- [x] PASS`；其他狀態不是 PASS。然後執行 verify。
-先在 change 建立 `candidate-manifest.json`，例如
+`## Overall Decision` 僅使用 `- [x] PASS`；其他狀態不是 PASS。第一次 verify 前，
+須取得並記錄對此精確 candidate 與實際證據的正面獨立審查，然後執行 verify。接著撰寫以證據為基礎的
+retrospective，再以相同 repository、base、change 與參數重跑 verify；2.1 兩次都須用
+`--require-coverage` 且要求範圍內 coverage 完整。兩次的 candidate 與 verdict 必須相同；
+失敗或漂移即停止。若 2.1 inventory 涵蓋 retrospective，須依下列條件在 candidate 凍結前
+規劃其 exclusion 與 disposition。先在 change 建立 `candidate-manifest.json`，例如
 `{"paths":[{"path":"src/new.py","state":"present"},{"path":"src/old.py","state":"absent"}]}`，列出相關實作
 檔（包括被忽略檔案）的 repository 相對路徑及最終狀態。preflight 容許預計新增
 檔案尚未存在、預計刪除檔案仍存在；candidate 與 verify 要求 present 存在且
 absent 不存在。現存父目錄不得為符號連結；preflight 摘要僅供準備。
 不可列入 change 內檔案；owner 與
-審查者須核對清單完整性：未列入檔案及新增檔不會自動偵測。摘要綁定 base、HEAD、
+審查者須核對清單完整性：歷史路徑不會偵測未列入檔案及新增檔；2.1 在已授權宣告範圍內
+核對，已知遺漏或不確定時停止，不能證明範圍外的檔案。摘要綁定 base、HEAD、
 清單、列出的檔案與必要規劃/spec；符號連結及不支援的檔案類型會被拒絕。
-事後報告排除在摘要外，因此寫 retrospective 不會使 candidate 失效。已涵蓋檔案
+事後報告排除在摘要外。當 2.1 inventory 以 file 或 directory 涵蓋 retrospective 時，
+只有在 candidate 之後建立的檔案是此 change 精確 retrospective 路徑的一般檔、已明確排除且
+disposition 為 `before: absent` 與 `mode: null`、未進入 index（含 intent-to-add），且其他已綁定
+輸入沒有漂移時，才保留身分；其他情況可能使 candidate 失效或受阻。已涵蓋檔案
 變更會使摘要失效。guard 只檢查格式與新鮮度，不證明測試執行、
 審查獨立性、語意完整性或人工驗收。
 
-另建 `evidence.json`，其格式見英文 README 範例：每個 task ID 都要有對應 plan ID、
-RED/GREEN 指令、details 與精確 outcome `expected_failure` / `passed`，並記錄 structural 指令與 pass、獨立 reviewer 身分、pass、
-相同 candidate，以及空的 unresolved 陣列。plan 每個任務使用 `## Task 1.1` 或 `## Task 1.1: 標題`，
-不得有未完成項，GREEN details 不可與成功矛盾。報告中的 FAIL 或 NOT VERIFIED 會阻止通過；既往失敗另行保存。
+另建 `evidence.json`，其格式見英文 README 範例。每個 task ID 都要有對應 plan ID；
+一般任務記錄 RED/GREEN 指令、證據與精確 outcome `expected_failure` / `passed`。
+已宣告的純特性測試例外：依下方「既有行為的純特性測試」規則，以 `characterization`
+記錄 Git base 與 candidate 各自通過的證據，不填 RED/GREEN。另記錄 structural 指令及
+`pass`、獨立 reviewer 身分及 `pass`、相同 candidate，以及空的 unresolved 陣列。
+plan 每個任務使用 `## Task 1.1` 或 `## Task 1.1: 標題`，不得有未完成項；GREEN 的
+`details` 不可與成功矛盾。報告中的 FAIL 或 NOT VERIFIED 會阻止通過；既往失敗另行保存。
+既有 `details` 記錄仍相容；guard 核對可識別的執行摘要及 RED 的預期斷言失敗，
+不解讀任意文字。`Ran 12 tests: 12 passed, 0 errors` 可作為 GREEN；零個測試不能通過。
+既有 `passed; asserted existing SQLite error: no such table: example` 仍支援，
+但前綴 `asserted` 不會把測試執行失敗或跳過變成領域觀察。
+在同一筆觀察中，guard 會交叉核對可識別的測試總數、結果計數、狀態及結束碼，
+包括多行 `unittest` 輸出及可識別的 `pytest` 摘要，不論有無等號分隔或耗時。
+`no tests ran` 或收集數為零均與已執行的主張矛盾。正數的收集資訊可與同一筆觀察中
+的有效結果並存，但本身不能證明已執行測試。執行數不得超過選取數；未記錄選取數時，
+上限為收集數扣除取消選取數。收集時的錯誤或跳過會阻止通過。警告和取消選取不計入測試結果。只有
+通過計數而無失敗計數，即使記錄了斷言或未列出總數，也不能作為 RED。`0 errors`
+不會抵銷失敗、跳過或非零結束碼。純特性測試的兩筆觀察也適用上述檢查。
+
+新證據建議用 `execution` 取代 `details`，並用可選的 `observation` 記錄領域結果。
+`execution` 記錄 `state: completed`、正數且一致的測試總數及各結果計數，並要求無
+執行錯誤或跳過。GREEN 要求全部通過且結束碼為零；RED 要求一個預期的斷言失敗、
+正數結束碼，並在 `execution.assertion` 記錄不同的 `expected` 和 `actual`。
+這些資料仍是自述，須由獨立審查核對實際執行及斷言，不可用領域觀察取代執行證據。
 這些仍是自述，須獨立核對。單檔上限 4 MiB。舊版 guard 允許程式碼圍欄前有 0–3 個
 空格；有標記的文件要求起始圍欄從行首開始，不得縮排。
+
+### 既有行為的純特性測試
+
+只有測試或 fixture 的變更、且行為在指定 Git base 已存在時，才能在有標記的任務
+加入 `- Test evidence: characterization`。行為變更、混合測試與實作的任務、以及
+已連結規則情境的任務仍須實際 RED/GREEN。無標記的舊計畫沿用原格式。
+
+在 `Write paths` 列出該任務專用的確切測試或 fixture 檔，並在 manifest 標記為
+`present`。`planning` 不需 manifest 即檢查專屬路徑，拒絕相同或有上下層關係的宣告，
+並列出兩方路徑、任務 ID 及負責人。後續 Git guard 階段也檢查 manifest 的涵蓋範圍
+與檔案存在狀態。若同一 candidate 有不同類型的任務，manifest 每個路徑都須對應任務，
+行為變更另設 RED/GREEN 任務。使用相同指令及相同測試與 fixture，分別對 Git base
+及 candidate 的實作執行，兩次都須通過。任務記錄用 `characterization` 代替 `red`、
+`green`，其中 `base` 是解析後的 Git commit，`baseline` 與 `candidate` 各填通過
+的 `command`、`outcome: passed` 與 `execution`（舊記錄可沿用 `details`）。`review.characterization_tasks` 須列出
+全部且僅列出這類任務 ID。完整 JSON 範例見[英文 README](README.md#pure-characterization)。
+
+審查者在給予 `pass` 前，須查核完整差異、僅限測試的範圍、既有行為不變及兩次結果。
+guard 只驗證記錄、宣告路徑及版本身分，不會執行測試或判定程式是否只是測試。
 
 明確對應實際可用 skill 名稱，例如 `brainstorming` 或
 `superpowers:brainstorming`，並記錄實際呼叫。subagent 模式需授權；inline 模式
@@ -80,17 +133,21 @@ HTML 註解與行內程式碼的起訖符號必須在同一行。多行範例或
 改變欄位的識別。
 `tasks.md` 只接受頂層的 `- [ ] X.Y 說明` 格式及支援的勾選狀態，不接受其他清單符號
 或巢狀任務核取方塊。可並列 `- [Design](design.md)`、`- [Design](design.md "Design notes")` 或 `- [Design][notes]` 等文件連結；連結不會建立任務。請為 `notes` 提供 Markdown 參照定義；檢查器不解析連結目的地。空白欄位、`TBD` 等占位符及互相矛盾的宣告也會被拒絕。
-交付新計畫前及每次細化後執行：
+交付新的 2.1 計畫前及每次細化後執行：
 
 ```sh
-python3 -B '<bundle>/scripts/bridge_guard.py' planning --change '<change-dir>'
+python3 -B '<bundle>/scripts/bridge_guard.py' planning --change '<change-dir>' --require-coverage
 ```
 
-未啟用規則契約時，`planning` 讀取 `plan.md` 與 `tasks.md` 的任務契約。啟用後也會讀取差異規格；不需 candidate manifest。若引用變更目錄外的正式規則，必須指定所屬 Git 根目錄：
+未啟用規則契約時，`planning` 讀取 `plan.md` 與 `tasks.md` 的任務契約。啟用後也會讀取差異規格；不需 candidate manifest。若規格使用 `Rule reference`，或 coverage 指定 inventory 外由 guard 綁定的正式輸入，必須指定所屬 Git 根目錄：
 
 ```sh
-python3 -B '<bundle>/scripts/bridge_guard.py' planning --repo '<repo>' --change '<change-dir>'
+python3 -B '<bundle>/scripts/bridge_guard.py' planning --repo '<repo>' --change '<change-dir>' --require-coverage
 ```
+
+既有 marked pre-2.1 計畫若未要求 coverage，省略 `--require-coverage`；不要隱含遷移，
+也不要在必要宣告缺失或無效時退回舊版。`project --phase planning` 須沿用成功 planning
+收據相同的 `--repo` 與 `--require-coverage` 選擇，並提供當前 snapshot 及已確認的 holds。
 
 CLI 參數以實際套件的 `scripts/bridge_guard.py --help` 為準。
 缺少標記會失敗；未知或重複標記在任何讀取此契約的指令中均會失敗。`preflight`、
@@ -109,15 +166,54 @@ CLI 參數以實際套件的 `scripts/bridge_guard.py --help` 為準。
 - 在 `plan.md` 的任務標記旁加上 `Bridge rule contract: 1`。只在受規則影響的任務內，以純文字逐對寫 `Rule scenario: BR-LIMIT => AC-OVER`，並寫一行 `Rule readiness: ready` 或 `Rule readiness: blocked`；涵蓋所有本地宣告的規則情境。共用缺口只記一次，註明解決人、受影響 ID 與恢復條件。規則仍為 proposed 或 blocked 時，其任務必須標為 blocked 且不得勾選完成；任何狀態都不授予執行權。
 - 審查時問：結果互斥的兩種實作能否同時通過這些情境？實作者是否必須自行制定政策？任一為是，就先細化受影響的決策或情境。每對規則及情境以 TDD 測試已決定的結果，在同一 candidate 記錄實際 RED/GREEN；於 `evidence.json` 的對應任務加上 `"rule_scenarios":[{"rule":"BR-LIMIT","scenario":"AC-OVER","proof":"policy_test"}]`，每對一筆。只描述既有行為的測試不足以證明政策。
 
-派工前，即使 DAG 顯示相依性已滿足，也須排除 guard 的 `rule_blocked_tasks` 及所有直接或間接依賴它們的任務。從其餘就緒任務依保留中的資源、實際輸入、寫入與資源衝突及授權重算獨立批次；保持 DAG 不變，不可直接照 `Next front` 派工。局部阻擋可通過規劃檢查，但不能通過最終驗證。
+派工前使用下述合格投影：選擇批次前納入 guard 的 `rule_blocked_tasks`、已確認的決策 holds 及其所有後續相依任務。局部規則阻擋可通過規劃檢查，但不能通過最終驗證；實際輸入、保留與授權仍須獨立核對。
 
 執行階段只使用並複核已批准的計畫。若缺少必要輸入、關鍵決策或範圍，只將受影響的
 工作批次退回規劃細化；獨立就緒、無衝突且已獲授權的工作仍可進行。不得略過失敗
 的檢查。檢查與投影皆不取代 Superpowers 或原生協作機制。
 
+## 合格的涵蓋範圍與投影
+
+凍結前，若 inventory 涵蓋 retrospective 路徑，須規劃其 exclusion 與 disposition；
+請依[前置檢查與驗證](#前置檢查與驗證)執行 Verify → retrospective → 再次 Verify，並遵循適用條件。
+
+新的 coverage-aware 計畫須依[計畫模板](templates/plan.md)加入可見的 `## Candidate coverage`
+區段及 version-1 JSON。每個 slice 宣告穩定任務 ID、明確 inventory 邊界、必要唯讀輸入、
+確切輸出與有理由的排除；必要時依模板提供 owner 證據綁定的 dispositions。盤點與讀取不授予寫入權。
+guard 在宣告邊界內核對 base、HEAD、index 及工作樹，不能證明邊界外完整。正確宣告的未來新增或刪除
+可在 preflight 為 `planned`；candidate 與 Verify 必須 `complete`。已知遺漏為 `incomplete`；
+owner、盤點或漂移未釐清為 `indeterminate`，仍保留已知遺漏。Verify 綁定 candidate 與外部提供的
+證據，不會執行測試或認證審查者。
+
+spec 搜尋最多訪問 8,192 個項目（含未選取的同層項目）、深度 32，最多 512 個 spec、合計 32 MiB；
+每個 artifact 最多 4 MiB。超限或輸入不穩定即停止，不能當作不存在。guard 已綁定的正式輸入不必在
+manifest 重複宣告。characterization 的任務 ID、owner 與專屬測試／fixture 寫入路徑是不同事實；
+必要唯讀輸入不變成寫入。characterization 不能替代行為 RED/GREEN 或已連結的規則證據。
+
+先執行對應 guard 階段，2.1 加 `--require-coverage`；Apply 使用含明確 repo、base、change 的
+`preflight`。成功的 marked `planning` 或 `preflight` 回傳 snapshot ID；決策 owner 須針對相同
+change、階段及 snapshot 核對所有 holds。以下使用解析後的 bundle，替換真實路徑與 ID：
+
+```sh
+python3 -B '<bundle>/scripts/bridge_guard.py' project --phase preflight --repo '<repo>' --base '<base>' --change '<change-dir>' --require-coverage --snapshot '<snapshot-id>' --holds-for '<snapshot-id>' --hold '<task-id>' --format ascii
+```
+
+只有 owner 確認集合為空才可不傳 `--hold`。確認缺失、未解決、過期或不相符時，不得提供可用批次；
+不得以新 ID 包裝舊決策。planning 收據用 `--phase planning` 及相同階段的輸入。`mermaid` 與 `json`
+呈現相同投影。guard 階段會重新執行；snapshot 過期、preflight 失敗或輸入無效都會停止整條路徑。
+投影先排除規則阻擋、holds 與其後續任務，再選擇批次；保留 `[~]` 宣告，不修改 DAG 邊。
+批次僅供參考，不代表授權或驗收。
+
+Apply 只有在未標記的舊計畫、未要求 2.1，且 preflight 成功明確回報 `projection_mode=legacy_unqualified`，
+才可使用下方歷史 `task_dag.py` 視圖；它沒有合格 snapshot 或可用 Apply 批次。coverage 缺失、
+新宣告無效或版本不支援，以及合格投影失敗均不得退回舊版。此 fork 是 producer；外部 consumer 的
+修改與已安裝 pin 的驗證是獨立工作，本指引不表示其已完成。
+
 ## 任務相依性投影
 
-多任務工作預設顯示 ASCII 相依圖、任務表及下一批工作；也可輸出 Mermaid：
+多任務工作預設顯示 ASCII 相依圖、任務表及下一批工作。獨立 DAG 也可檢視支援的 marked 計畫，
+但僅是不含當前 guard 與已確認 holds 的未合格診斷，不是 Apply fallback 或可用的合格批次；
+以下指令也可用於明確未合格的舊版 Apply 視圖，並可輸出 Mermaid：
 
 ```sh
 python3 -B '<bundle>/scripts/task_dag.py' --change '<change-dir>'
@@ -128,10 +224,10 @@ python3 -B '<bundle>/scripts/task_dag.py' --change '<change-dir>' --format merma
 缺少可見的 `Depends on` 表示未知，不等於 `none`；HTML 註解內的宣告不算。舊版 DAG 也讀取最多縮排三格且附有說明的任務核取方塊；有標記的計畫仍要求頂層任務核取方塊。舊版 `Next front` 顯示所有相依性已滿足的
 待辦 ID，不判斷資源衝突。`[x]` 不代表驗收；`[~]` 不證明正在執行，也不會滿足後續相依性。
 
-有標記的計畫以 `Dependency ready` 列出相依性已滿足的任務；`Declared conflicts`
+合格的有標記計畫以 `Dependency ready` 列出相依性已滿足的任務；`Declared conflicts`
 另外列出重疊的寫入路徑（含已宣告的上層路徑與其下層路徑）及相同資源識別碼，
-不把衝突轉成相依邊。`Next front` 先保留所有 `[~]` 任務宣告的路徑及資源，再按
-ID 數字順序選入沒有碰到保留項或已選項的就緒任務。Mermaid 以註解呈現相同結果。
+不把衝突轉成相依邊。`Next front` 排除已確認的 holds、規則阻擋與其後續任務，
+保留所有 `[~]` 任務宣告的路徑及資源，再依 ID 數字順序選入沒有碰到保留項或已選項的就緒任務。Mermaid 以註解呈現相同結果。
 這批工作只對已宣告的衝突做投影，不能證明安全、授權或驗收；派工前仍須核對計畫、
 實際輸入、資源及授權。工具不寫檔，只讀每檔最多 4 MiB 的一般 UTF-8 檔案，不接受
 符號連結及特殊檔案。
