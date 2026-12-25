@@ -1,9 +1,11 @@
 """Structural business-rule contract. No semantic inference or external resolver."""
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 import re
+from typing import TypeAlias, cast
 
-from task_dag import (ContractError, FENCE, NON_PARAGRAPH, PLAN_TASK, SECTION, SETEXT_UNDERLINE,
-                      content_lines, contract_lines, decode_artifact, exact_path, id_key, valid_fence_opener)
+from task_dag import (Checkboxes, ContractError, MarkupError, FENCE, NON_PARAGRAPH, PLAN_TASK, SECTION, SETEXT_UNDERLINE,
+                       content_lines, contract_lines, decode_artifact, exact_path, id_key, valid_fence_opener)
 
 MARKER = 'Bridge rule contract: 1'
 DECISIONS = ('approved', 'proposed', 'blocked')
@@ -18,20 +20,57 @@ TASK_FIELD_PREFIX = re.compile(r'^ {0,3}(?:[-+*][ \t]+)?Rule[ \t]+(?:scenario|re
 HEADING = re.compile(r'^ {0,3}(#{1,6})(?:[ \t]+(.*)|$)')
 
 
-def plan_marker(data):
-    markers, fields = [], False
+class ScenarioIdError(ContractError):
+    """Structured scenario-ID failure with a source line, never its title."""
+
+    def __init__(self, reason: str, line: int) -> None:
+        self.reason = reason
+        self.line = line
+        super().__init__('invalid scenario ID')
+
+
+class DecisionError(ContractError):
+    """Structured invalid-decision failure without source path or contents."""
+
+    def __init__(self, line: int) -> None:
+        self.line = line
+        super().__init__('invalid decision')
+
+
+class DuplicateRuleError(ContractError):
+    """A duplicate declared rule with a bounded identifier and source line."""
+
+    def __init__(self, rule: str, line: int) -> None:
+        self.rule = rule
+        self.line = line
+        super().__init__('duplicate Rule')
+
+
+class RuleDiagnostic(ContractError):
+    """Known rule failure with typed fields and no source text."""
+
+    def __init__(self, kind: str, first: str = '', second: str = '', task: str = '') -> None:
+        self.kind, self.first, self.second, self.task = kind, first, second, task
+        super().__init__('invalid rule contract')
+
+
+def plan_marker(data: bytes) -> bool:
+    """Detect the visible rule marker; reject invalid markers or orphan rule fields."""
+    markers: list[str] = []
+    fields = False
     for _, line in content_lines(decode_artifact(data, errors='replace'), contract=True):
         if MARKER_PREFIX.match(line):
             markers.append(line)
         fields |= bool(TASK_FIELD_PREFIX.match(line))
     if markers and markers != [MARKER]:
-        raise ContractError(f'plan.md: expected one exact {MARKER} marker')
+        raise RuleDiagnostic('rule_marker')
     if fields and not markers:
-        raise ContractError(f'plan.md: Rule scenario/readiness requires {MARKER}')
+        raise RuleDiagnostic('rule_marker')
     return bool(markers)
 
 
-def spec_lines(lines, path):
+def spec_lines(lines: list[str], path: str) -> Iterator[tuple[int, str]]:
+    """Yield visible spec lines with source numbers, excluding block comments."""
     # Delta templates use standalone multiline HTML comments. Preserve line numbers
     # and let the shared strict parser police the remaining visible Markdown.
     lines = lines.copy()
@@ -40,7 +79,7 @@ def spec_lines(lines, path):
         if comment:
             _, end, tail = line.partition('-->')
             if end and tail.strip():
-                raise ContractError(f'{path}:{i+1}: close block comments on a separate line')
+                raise MarkupError(path, i + 1, 'block_comment_close')
             comment = not end
             lines[i] = ''
             continue
@@ -54,35 +93,42 @@ def spec_lines(lines, path):
             comment = True
             lines[i] = ''
     if comment:
-        raise ContractError(f'{path}: unclosed block comment')
+        raise MarkupError(path, 0, 'block_comment_unclosed')
     return contract_lines('\n'.join(lines), path)
 
 
 @dataclass
 class Scenario:
+    """A visible scenario heading and its optional stable identifier."""
+
     where: str
     title: str
+    line: int
     id: str = ''
 
-    def location(self):
+    def location(self) -> str:
+        """Return the source location used in scenario diagnostics."""
         return f'{self.where}: scenario {self.title[:160]!r}'
 
 
 @dataclass
 class Requirement:
+    """A visible requirement and its indexed material-rule declarations."""
+
     where: str
     anchor: str | None
     heading: str | None
     modified: bool
-    decisions: list = field(default_factory=list)
-    scenario_headings: list = field(default_factory=list)
+    line: int
+    decisions: list[tuple[str, int, str, int]] = field(default_factory=list)
+    scenario_headings: list[Scenario] = field(default_factory=list)
     rule: str = ''
     decision: str = ''
-    reference: tuple | None = None
-    scenarios: set = field(default_factory=set)
+    reference: tuple[str, str] | None = None
+    scenarios: set[str] = field(default_factory=set)
 
 
-def section_lines(lines):
+def section_lines(lines: Iterable[tuple[int, str]]) -> Iterator[tuple[int, str, bool]]:
     """Preserve the same Setext section boundaries as the marked task parser."""
     prev, paragraph = 0, False
     for n, line in lines:
@@ -96,8 +142,9 @@ def section_lines(lines):
 HISTORICAL_TITLE = r'(?:REMOVED|RENAMED)[ \t]+Requirements'
 
 
-def requirements(data, path, *, delta):
-    result = []
+def requirements(data: bytes, path: str, *, delta: bool) -> list[Requirement]:
+    """Parse active requirements, limiting deltas to ADDED and MODIFIED sections."""
+    result: list[Requirement] = []
     req = None
     scenario = None
     depth = 0
@@ -134,12 +181,12 @@ def requirements(data, path, *, delta):
                     # display normalization must not make different archive keys equal.
                     raw = raw_lines[n - 1]
                     key = raw[len('### Requirement:'):].strip() if raw.startswith('### Requirement:') else None
-                    req = Requirement(where, anchor[1] if anchor else None, key, modified)
+                    req = Requirement(where, anchor[1] if anchor else None, key, modified, n)
                     result.append(req)
             if depth <= 4:
                 scenario = None
                 if req and depth == 4 and title.startswith('Scenario:'):
-                    scenario = Scenario(where, title[len('Scenario:'):].strip() or '<unnamed>')
+                    scenario = Scenario(where, title[len('Scenario:'):].strip() or '<unnamed>', n)
                     req.scenario_headings.append(scenario)
             continue
         if not active:
@@ -149,77 +196,95 @@ def requirements(data, path, *, delta):
             continue
         key, value = match.groups()
         if req is None or key in ('Rule scenario', 'Rule readiness'):
-            raise ContractError(f'{where}: {key} requires the appropriate Requirement or task section')
+            raise RuleDiagnostic('field_section', first=key)
         if key == 'Scenario ID':
             if depth != 4 or scenario is None:
-                raise ContractError(f'{where}: Scenario ID requires a #### Scenario: heading')
+                raise RuleDiagnostic('scenario_heading')
             if scenario.id or not re.fullmatch(AC, value) or value in req.scenarios:
-                raise ContractError(f'{scenario.location()}: expected exactly one unique Scenario ID (AC-...)')
+                raise ScenarioIdError('scenario_id_invalid_or_duplicate', scenario.line)
             scenario.id = value
             req.scenarios.add(value)
         elif key == 'Decision':
             # Interpret Decision in context after the entire requirement is read.
-            req.decisions.append((where, depth, value))
+            req.decisions.append((where, depth, value, n))
         elif depth != 3:
-            raise ContractError(f'{where}: declare {key} directly under ### Requirement:')
+            raise RuleDiagnostic('field_requirement', first=key)
         elif key == 'Rule' and not req.rule and re.fullmatch(BR, value):
             req.rule = value
         elif key == 'Rule reference' and not req.rule and (ref := REFERENCE.fullmatch(value)):
             req.rule = ref[1]
             req.reference = ref[2], ref[3]
         else:
-            raise ContractError(f'{where}: malformed or duplicate {key} declaration')
+            raise RuleDiagnostic('field_duplicate', first=key)
     for req in result:
         if not req.rule and not req.scenarios:
-            for where, _, value in req.decisions:
+            for where, _, value, _ in req.decisions:
                 if value in DECISIONS:
-                    raise ContractError(f'{where}: Decision: {value} requires a Rule declaration')
+                    raise RuleDiagnostic('decision_requires_rule')
             continue
         if not req.rule:
-            raise ContractError(f'{req.where}: Scenario ID requires Rule or Rule reference')
-        for where, depth, value in req.decisions:
+            raise RuleDiagnostic('scenario_requires_rule')
+        for where, depth, value, line_number in req.decisions:
             if depth != 3:
-                raise ContractError(f'{where}: declare Decision directly under ### Requirement:')
+                raise RuleDiagnostic('field_requirement', first='Decision')
             if req.decision or value not in DECISIONS:
-                raise ContractError(f'{where}: expected one Decision: approved|proposed|blocked')
+                raise DecisionError(line_number)
             req.decision = value
         if bool(req.decision) == bool(req.reference):
-            raise ContractError(f'{req.where}: use Rule and Decision together, or Rule reference alone')
+            raise RuleDiagnostic('rule_decision_pair')
         for scenario in req.scenario_headings:
             if not scenario.id:
-                raise ContractError(f'{scenario.location()}: expected exactly one Scenario ID (AC-...)')
+                raise ScenarioIdError('scenario_id_missing', scenario.line)
     return result
+
+
+RuleScenario: TypeAlias = tuple[str, str]
 
 
 @dataclass
 class Policy:
-    links: dict = field(default_factory=dict)
-    blocked: list = field(default_factory=list)
+    """Task obligations for the material rules declared by the change."""
 
-    def result(self):
+    links: dict[str, set[RuleScenario]] = field(default_factory=dict)
+    blocked: list[str] = field(default_factory=list)
+
+    def result(self) -> dict[str, list[str]]:
+        """Project blocked task IDs in stable task order for the CLI report."""
         return {'rule_blocked_tasks': sorted(self.blocked, key=id_key)}
 
-    def evidence(self, record):
+    def evidence(self, record: Mapping[str, object]) -> set[str]:
+        """Require exactly the declared rule-scenario pairs as policy test proofs."""
         task = record.get('id')
+        if not isinstance(task, str):
+            return set()
         pairs = self.links.get(task)
         if not pairs:
             return set()
         proofs = record.get('rule_scenarios')
-        if isinstance(proofs, list) and len(proofs) == len(pairs):
-            actual = set()
-            for item in proofs:
-                if (not isinstance(item, dict) or set(item) != {'rule', 'scenario', 'proof'}
-                        or item['proof'] != 'policy_test' or not isinstance(item['rule'], str)
-                        or not isinstance(item['scenario'], str)):
+        if isinstance(proofs, list):
+            actual: set[RuleScenario] = set()
+            # The list check proves the container; each entry begins as object.
+            entries = cast(list[object], proofs)
+            if len(entries) != len(pairs):
+                raise RuleDiagnostic('rule_evidence', task=task)
+            for item in entries:
+                if not isinstance(item, dict):
                     break
-                actual.add((item['rule'], item['scenario']))
+                proof = cast(Mapping[object, object], item)
+                if set(proof) != {'rule', 'scenario', 'proof'} or proof['proof'] != 'policy_test':
+                    break
+                rule, scenario = proof['rule'], proof['scenario']
+                if not isinstance(rule, str) or not isinstance(scenario, str):
+                    break
+                actual.add((rule, scenario))
             else:
                 if actual == pairs:
                     return {'rule_scenarios'}
-        raise ContractError(f'evidence.json: task {task}: rule_scenarios needs one policy_test per declared pair')
+        raise RuleDiagnostic('rule_evidence', task=task)
 
 
-def task_fields(plan):
+def task_fields(plan: str) -> Iterator[tuple[str, int, str, str]]:
+    """Yield top-level rule fields with their task IDs and source line numbers."""
     task = None
     for n, line, setext in section_lines(contract_lines(plan)):
         if match := PLAN_TASK.fullmatch(line):
@@ -228,27 +293,34 @@ def task_fields(plan):
             task = None
         match = FIELD.fullmatch(line.rstrip(' \t'))
         if not match and TASK_FIELD_PREFIX.match(line):
-            raise ContractError(f'plan.md:{n}: task {task or "outside section"}: use an unindented Rule scenario or Rule readiness line')
+            raise RuleDiagnostic('task_rule_indent', task=task or '')
         if match:
             if not task or match[1] not in ('Rule scenario', 'Rule readiness'):
-                raise ContractError(f'plan.md:{n}: {match[1]} requires the appropriate task or Requirement section')
+                raise RuleDiagnostic('field_section', first=match[1], task=task or '')
             yield task, n, match[1], match[2]
 
 
-def validate(plan, boxes, specs, load, *, spec_prefix, baseline_prefix):
-    definitions, ownership, required_pairs = {}, {}, set()
-    anchors, sources, replacements = {}, {}, {}
-    used_rules, targets = set(), set()
-    references = []
+def validate(plan: str, boxes: Checkboxes, specs: Mapping[str, bytes],
+             load: Callable[[str], bytes], *, spec_prefix: str, baseline_prefix: str | None) -> Policy:
+    """Index local and canonical rules, then resolve task obligations or reject the contract."""
+    definitions: dict[str, str] = {}
+    ownership: dict[str, str] = {}
+    required_pairs: set[RuleScenario] = set()
+    anchors: dict[str, dict[str, Requirement]] = {}
+    sources: dict[str, list[Requirement]] = {}
+    replacements: dict[str, tuple[str, str]] = {}
+    used_rules: set[str] = set()
+    targets: set[tuple[str, str | None]] = set()
+    references: list[tuple[Requirement, tuple[str, str]]] = []
 
-    def register(req, local):
+    def register(req: Requirement, local: bool) -> None:
         if not req.reference:
             if req.rule in definitions:
-                raise ContractError(f'{req.where}: duplicate Rule {req.rule}')
+                raise DuplicateRuleError(req.rule, req.line)
             definitions[req.rule] = req.decision
         for ac in req.scenarios:
             if ac in ownership:
-                raise ContractError(f'{req.where}: duplicate Scenario ID {ac}')
+                raise RuleDiagnostic('scenario_duplicate', first=ac)
             ownership[ac] = req.rule
             if local:
                 required_pairs.add((req.rule, ac))
@@ -262,28 +334,28 @@ def validate(plan, boxes, specs, load, *, spec_prefix, baseline_prefix):
             used_rules.add(req.rule)
             register(req, True)
             if req.reference:
-                references.append(req)
+                references.append((req, req.reference))
             elif req.modified and req.heading and baseline_prefix is not None:
                 parts = path.removeprefix(spec_prefix).split('/')
                 if len(parts) == 3 and parts[0] == 'specs' and parts[-1] == 'spec.md':
                     replacements[req.rule] = (baseline_prefix + '/'.join(parts), req.heading)
 
-    for req in references:
-        source, anchor = req.reference
+    for req, (source, anchor) in references:
         if (not exact_path(source) or not source.endswith('.md')
                 or any(p.startswith('.') for p in source.split('/'))):
-            raise ContractError(f'{req.where}: Rule reference requires an exact repository-relative Markdown path')
+            raise RuleDiagnostic('rule_reference')
         if source not in sources:
             sources[source] = requirements(load(source), source, delta=False)
-            index = anchors[source] = {}
+            index: dict[str, Requirement] = {}
+            anchors[source] = index
             for entry in sources[source]:
                 if entry.anchor:
                     if entry.anchor in index:
-                        raise ContractError(f'{source}: ambiguous Rule reference anchor')
+                        raise RuleDiagnostic('rule_reference')
                     index[entry.anchor] = entry
         target = anchors[source].get(anchor)
         if not target or target.reference or target.rule != req.rule:
-            raise ContractError(f'{req.where}: Rule reference must resolve to the definition of {req.rule}')
+            raise RuleDiagnostic('rule_reference', first=req.rule)
         targets.add((source, anchor))
 
     for source, entries in sources.items():
@@ -297,38 +369,39 @@ def validate(plan, boxes, specs, load, *, spec_prefix, baseline_prefix):
                 continue
             register(entry, False)
 
-    policy, readiness, covered = Policy(), {}, set()
-    for task, n, key, value in task_fields(plan):
-        where = f'plan.md:{n}: task {task}'
+    policy = Policy()
+    readiness: dict[str, str] = {}
+    covered: set[RuleScenario] = set()
+    for task, _, key, value in task_fields(plan):
         if key == 'Rule scenario':
             pair = PAIR.fullmatch(value)
             if not pair:
-                raise ContractError(f'{where}: expected Rule scenario: BR-id => AC-id')
+                raise RuleDiagnostic('scenario_format', task=task)
             br, ac = pair.groups()
             if br not in used_rules or br not in definitions or ownership.get(ac) != br:
-                raise ContractError(f'{where}: Scenario {ac} is not defined for Rule {br}')
+                raise RuleDiagnostic('scenario_unknown', first=ac, second=br, task=task)
             pairs = policy.links.setdefault(task, set())
             if (br, ac) in pairs:
-                raise ContractError(f'{where}: duplicate Rule scenario')
+                raise RuleDiagnostic('scenario_duplicate_rule', task=task)
             pairs.add((br, ac))
             covered.add((br, ac))
         else:
             if task in readiness or value not in ('ready', 'blocked'):
-                raise ContractError(f'{where}: expected one Rule readiness: ready|blocked')
+                raise RuleDiagnostic('readiness_format', task=task)
             readiness[task] = value
     if not definitions:
-        raise ContractError('specs: rule contract requires at least one material Rule or Rule reference')
+        raise RuleDiagnostic('rule_required')
     if missing := sorted(required_pairs - covered):
-        raise ContractError(f'plan.md: missing Rule scenario: {missing[0][0]} => {missing[0][1]}')
+        raise RuleDiagnostic('scenario_missing', first=missing[0][0], second=missing[0][1])
     if missing := sorted(used_rules - {br for br, _ in covered}):
-        raise ContractError(f'plan.md: no Rule scenario covers {missing[0]}')
+        raise RuleDiagnostic('rule_missing', first=missing[0])
     for task in sorted(policy.links.keys() | readiness.keys(), key=id_key):
         if task not in policy.links or task not in readiness:
-            raise ContractError(f'plan.md: task {task}: declare both Rule scenario and Rule readiness')
+            raise RuleDiagnostic('rule_readiness_missing', task=task)
         if readiness[task] == 'blocked':
             policy.blocked.append(task)
             if boxes[task][0] == 'x':
-                raise ContractError(f'tasks.md: task {task}: rule-blocked task cannot be checked')
+                raise RuleDiagnostic('rule_blocked_checked', task=task)
         elif any(definitions[br] != 'approved' for br, _ in policy.links[task]):
-            raise ContractError(f'plan.md: task {task}: proposed or blocked rule requires Rule readiness: blocked')
+            raise RuleDiagnostic('rule_readiness_blocked', task=task)
     return policy

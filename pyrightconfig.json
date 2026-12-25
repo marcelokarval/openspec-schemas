@@ -1,0 +1,10 @@
+{
+  "include": ["superpowers-bridge/scripts", "tests"],
+  "extraPaths": ["superpowers-bridge/scripts"],
+  "pythonVersion": "3.12",
+  "typeCheckingMode": "strict",
+  "reportAny": "error",
+  "reportExplicitAny": "error",
+  "reportIgnoreCommentWithoutRule": "error",
+  "enableTypeIgnoreComments": false
+}

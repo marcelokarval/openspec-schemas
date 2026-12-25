@@ -75,7 +75,15 @@ artifacts:
       Resolve writing-plans or superpowers:writing-plans to the observed skill,
       invoke it, and record the mapping and invocation. STOP if unavailable.
       Preserve artifact ownership; write this change's plan.md. Map micro-steps
-      to stable task IDs, with RED/GREEN commands and candidate review evidence.
+      to stable task IDs, with RED/GREEN commands and candidate review evidence
+      except for the declared pure characterization evidence described below.
+      Only a test-only, non-rule task documenting unchanged baseline behavior
+      may declare the optional Test evidence: characterization field. Give it
+      exact, exclusive test-only Write paths; planning checks exact and prefix
+      collisions before a manifest is required. Plan passing observations of the
+      same command and identical test and fixtures on the explicit Git base and
+      candidate, plus an independent review of both results and the test-only
+      delta. Do not use this field for any behavior change.
       Decompose, review and refine during planning: one independently verifiable
       outcome per task. Keep supporting steps with that outcome. Preserve stable
       IDs and proven progress; assign new IDs to new work and update affected
@@ -92,26 +100,39 @@ artifacts:
       Could incompatible outcomes both pass the scenarios? Must the implementer
       invent policy to proceed? If either is yes, refine the affected decision
       or scenario before dispatch; proposed or blocked decisions grant nothing.
-      Before handoff and after refinement run:
-      python3 -B "<bundle>/scripts/bridge_guard.py" planning --change "<change-dir>"
-      When a spec uses Rule reference, use this command instead:
-      python3 -B "<bundle>/scripts/bridge_guard.py" planning --repo "<containing-git-root>" --change "<change-dir>"
+      OpenSpec validate <change-id> --strict checks delta grammar, not the Bridge
+      contract. For 2.1 declare Candidate coverage as in the plan template and
+      require it; do not implicitly migrate marked pre-2.1 plans. Before candidate
+      freeze, if the inventory covers the retrospective, plan its exclusion and
+      disposition under the resolved bundle README's "Preflight and verification"
+      (EN) / "前置檢查與驗證" (zh-TW) conditions. Before handoff and after
+      refinement run python3 -B "<bundle>/scripts/bridge_guard.py"
+      planning --change "<change-dir>"; add --require-coverage for 2.1.
+      Add --repo "<containing-git-root>" when a spec uses Rule reference or
+      coverage names a guard-bound canonical input outside its inventory.
       Use the resolved bundle's README and guard --help for CLI arguments.
       A new plan needs a valid marked contract; legacy format is not a planning
       pass. Resolve material gaps in the affected front with its owner or define a
       bounded investigation. Review semantic readiness separately from the guard.
-      For multitask work run python3 -B "<bundle>/scripts/task_dag.py" --change
-      "<change-dir>" with the resolved paths, then present the ASCII DAG, table and
-      next front by default; Mermaid from the same generator is optional.
+      For multitask work use the successful marked planning receipt for this
+      change and phase: take projection_snapshot.id and run python3 -B
+      "<bundle>/scripts/bridge_guard.py" project --phase planning --change
+      "<change-dir>" --snapshot "<id>" --holds-for "<id>" --format ascii
+      adding --require-coverage for 2.1 and the same --repo as planning when
+      required. Use --format mermaid for
+      Mermaid. Reconcile all applicable holds with their authorized decision owner
+      for the current change, phase and snapshot; add --hold <task-id> per hold,
+      or no --hold only when confirmed empty. Missing, unknown or stale decisions
+      mean no confirmation and no usable batch. Present the ASCII DAG and front.
       On resumption, recompute from source; present again only if dependencies,
       state or the next front changed.
       For marked plans show dependency-ready IDs, declared collisions and the
       next front separately. A marked [~] conservatively reserves declared claims;
-      it is not proof of execution. Collisions are not edges. Before dispatch,
-      exclude guard rule_blocked_tasks and their transitive consumers even if
-      dependency-ready. Recompute a compatible batch from the
-      remaining ready IDs using current reservations, writes, resources and grants;
-      do not edit the DAG. The read-only projection covers declared conflicts
+      it is not proof of execution. Collisions are not edges. The projector
+      recomputes eligibility from guard rule blocks, confirmed holds and declared
+      reservations; do not filter a selected batch or implement another scheduler.
+      Check actual inputs, resources and grants separately; do not edit the DAG.
+      The read-only projection covers declared conflicts
       only; it cannot authorize execution
       or attest acceptance. Do not automatically commit.
     requires: [tasks]
@@ -123,14 +144,24 @@ artifacts:
       Before preflight, create candidate-manifest.json with explicit relevant
       implementation paths and final present/absent states, including ignored
       files. After implementation run the candidate guard with explicit repository,
-      base and change. Record the candidate hash in verify.md. Run and record
+      base and change; for 2.1 pass --require-coverage to preflight, candidate
+      and verify and require complete coverage for candidate and verify.
+      Record the candidate hash in verify.md. Run and record OpenSpec strict
+      delta validation as well as the complementary Bridge checks, and record
       mandatory structural validation, tests and independent review; an
       unavailable check is NOT VERIFIED, not PASS. Check spec/design coherence
       and unresolved mandatory tasks and deferred gaps. Run bridge_guard.py
       verify with the same arguments after recording exactly one positive
-      verdict and structured evidence.json with exact RED expected_failure and
-      GREEN passed outcomes. Guard success validates format and
-      freshness only for declared files, not completeness or the claims.
+      verdict and structured evidence.json. Require exact RED expected_failure
+      and GREEN passed outcomes except for declared pure characterization.
+      For those tasks record baseline and candidate passes of the same command,
+      using the same test and fixtures, and require independent review of the
+      test-only delta and both observations. See the bundle README for the wire.
+      Prefer structured execution evidence: record completion, test counts and
+      exit code, plus the expected assertion mismatch for RED. Keep domain
+      observations separate. Existing valid details records remain readable.
+      Legacy guard success checks declared files, not completeness; 2.1 complete
+      coverage is limited to the authorized declared scope. Neither proves claims.
       A semantic review and human acceptance remain separate requirements.
       For each linked scenario inspect its policy test and observed RED/GREEN
       on this candidate. Record rule_scenarios in the task evidence; a source
@@ -142,8 +173,13 @@ artifacts:
     template: retrospective.md
     instruction: |
       Run bridge_guard.py verify with the same explicit repository, base and
-      change. STOP on any failure. Write an evidence-based retrospective;
+      change, adding --require-coverage for 2.1. STOP on any failure. Write an
+      evidence-based retrospective, then repeat verify and require the same
+      candidate and verdict;
       self-reported results are not independent proof or human approval.
+      If 2.1 inventory covers the retrospective, the exclusion and disposition
+      must have been planned before candidate freeze. Follow the resolved bundle
+      README's "Preflight and verification" (EN) / "前置檢查與驗證" (zh-TW).
     requires: [verify]
 apply:
   requires: [plan]
@@ -151,7 +187,8 @@ apply:
   instruction: |
     Select an already authorized repository workspace and explicit Git base.
     Run python3 -B <bundle>/scripts/bridge_guard.py preflight --repo <repo>
-    --base <base> --change <change>. Quote arguments in a shell. STOP if the
+    --base <base> --change <change>, adding --require-coverage for 2.1.
+    Quote arguments in a shell. STOP if the
     named change or required artifacts are missing; do not reconstruct them.
     Workspace creation or transfer needs separate authorization and preflight.
     Map native names explicitly, e.g. subagent-driven-development or
@@ -159,19 +196,34 @@ apply:
     requesting-code-review. Confirm actual invocation, not only discovery.
     Subagent mode is supported when explicitly authorized. Inline execution may
     use executing-plans plus applicable TDD and review, subject to user grants.
-    On resumption recompute the multitask view from current plan and checklist:
-    python3 -B "<bundle>/scripts/task_dag.py" --change "<change-dir>". Report it
-    again only for a meaningful change of dependency, state, or next front.
+    Before any qualified Apply front, on the first execution and every resumption,
+    obtain a fresh successful preflight for this change and base.
+    For projection_mode marked, use its projection_snapshot.id with:
+    python3 -B "<bundle>/scripts/bridge_guard.py" project --phase preflight
+    --repo "<repo>" --base "<base>" --change "<change>" --snapshot "<id>"
+    --holds-for "<id>" --format ascii, adding --require-coverage for 2.1.
+    For Mermaid use --format mermaid. Reconcile all applicable holds with the
+    authorized decision owner for this change, phase and snapshot; pass --hold
+    <task-id> per confirmed hold, or none only if explicitly confirmed empty.
+    Missing, unknown or stale decisions mean no confirmation and no usable batch.
+    Only a successful unmarked legacy preflight with no 2.1 requirement and
+    projection_mode legacy_unqualified permits task_dag.py --change "<change>";
+    label that view historical and unqualified, never an eligible Apply batch.
+    Never fall back after guard or projection failure, invalid contracts, missing
+    required coverage or uncertainty. Report meaningful changes in the view.
     Consume and recheck the approved plan before dispatch or inline execution.
-    Use the current preflight rule_blocked_tasks to exclude those IDs and their
-    transitive consumers even when the DAG says ready. Recompute the independent
-    batch with actual inputs, reservations, resources and grants; keep the DAG intact.
+    The qualified projector accounts for current rule blocks, holds and declared
+    reservations; independently check actual inputs, resources and grants.
     If a material decision, required input or scope is missing, return only the
-    affected front to planning for refinement and revalidation. Unaffected work
-    may proceed once independently ready, free of conflicts and authorized.
+    affected front to planning for refinement and revalidation. A failed preflight
+    blocks the whole change; another scope may proceed only if already separate,
+    authorized and supported by its own successful preflight and reservations.
     Never bypass a failed guard or rewrite an adequate contract during execution.
     Neither guard nor projection replaces Superpowers or native orchestration.
-    Execute plan steps against stable task IDs, recording RED/GREEN evidence.
-    Verify the exact candidate and request independent review. Archive, release,
+    Execute plan steps against stable task IDs, recording RED/GREEN evidence
+    for every behavior change. A declared pure characterization task runs the
+    same test against the explicit Git base and candidate, without a staged RED.
+    Identify the exact candidate, obtain and record a favorable independent review,
+    run Verify, write the retrospective, then run Verify again. Archive, release,
     human acceptance, commits, worktree creation, PR, push and merge are separate
     decisions requiring appropriate explicit authorization; never automatic.

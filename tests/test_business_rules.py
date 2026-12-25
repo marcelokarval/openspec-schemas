@@ -1,8 +1,8 @@
 """Black-box tests for the additive material-rule wire."""
 import json
 import os
+from pathlib import Path
 import subprocess
-import unittest
 
 import test_bridge_guard as base
 from test_task_dag import MARKER, microcontract
@@ -18,14 +18,13 @@ EXTERNAL = SPEC.split('\n', 1)[1].replace('Requirement: Limit', 'Requirement: Li
 PROOF = {'rule': 'BR-LIMIT', 'scenario': 'AC-OVER', 'proof': 'policy_test'}
 
 
-class RuleTest(unittest.TestCase):
-    git = base.BridgeGuardTest.git
-    run_guard = base.BridgeGuardTest.run_guard
-    verdict = base.BridgeGuardTest.verdict
+class RuleTest(base.GuardFixture):
+    """Exercise material rule contracts through the guard CLI."""
 
-    def setUp(self):
-        base.BridgeGuardTest.setUp(self)
-        base.BridgeGuardTest.artifacts(self)
+    def setUp(self) -> None:
+        """Stage one linked local rule and reserve a path for external sources."""
+        super().setUp()
+        self.artifacts()
         self.spec = self.change / 'specs/example/spec.md'
         self.plan = self.change / 'plan.md'
         self.tasks = self.change / 'tasks.md'
@@ -34,24 +33,33 @@ class RuleTest(unittest.TestCase):
         self.spec.write_text(SPEC)
         self.plan.write_text(PLAN)
 
-    def reject(self, phase, diagnostic):
+    def reject(self, phase: str, diagnostic: str) -> None:
+        """Assert the guard rejects the fixture with the expected diagnostic."""
         code, report = self.run_guard(phase)
         self.assertEqual(code, 1, report)
         self.assertIn(diagnostic, report['message'])
 
-    def planning(self):
+    def planning(self) -> tuple[int, base.GuardResult]:
+        """Run planning without a repository argument to exercise standalone inputs."""
         p = subprocess.run(['/usr/bin/python3', str(base.GUARD), 'planning', '--change', str(self.change)],
                            capture_output=True, text=True, timeout=5)
-        return p.returncode, json.loads(p.stdout)
+        return p.returncode, base.guard_result(p.stdout)
 
-    def test_wrong_owner_all_phases(self):
+    def test_wrong_owner_all_phases(self) -> None:
         self.spec.write_text(SPEC + SPEC.replace('LIMIT', 'OTHER').replace('OVER', 'OTHER'))
         self.plan.write_text(PLAN.replace('=> AC-OVER', '=> AC-OTHER'))
         for phase in ('planning', 'preflight', 'candidate', 'verify'):
             with self.subTest(phase=phase):
                 self.reject(phase, 'AC-OTHER')
 
-    def test_definitions_coverage_and_scope(self):
+    def test_rule_scenario_cannot_use_characterization_evidence(self) -> None:
+        self.plan.write_text(MARKER + RULE_MARKER + microcontract('1.1', writes='implementation.py')
+                             + LINK + '- Test evidence: characterization\n')
+        for phase in ('planning', 'preflight', 'candidate', 'verify'):
+            with self.subTest(phase=phase):
+                self.reject(phase, 'rule-linked tasks require RED/GREEN evidence')
+
+    def test_definitions_coverage_and_scope(self) -> None:
         for spec, plan, diag in (
             (SPEC + SPEC, PLAN, 'BR-LIMIT'),
             (SPEC + SPEC.replace('LIMIT', 'OTHER'), PLAN, 'AC-OVER'),
@@ -71,7 +79,7 @@ class RuleTest(unittest.TestCase):
                 self.plan.write_text(plan)
                 self.reject('planning', diag)
 
-    def test_blocked_is_local_and_never_checked(self):
+    def test_blocked_is_local_and_never_checked(self) -> None:
         self.tasks.write_text('- [ ] 1.1 A\n- [x] 1.2 B\n')
         for decision in ('proposed', 'blocked'):
             self.spec.write_text(SPEC.replace('approved', decision))
@@ -87,7 +95,7 @@ class RuleTest(unittest.TestCase):
             self.reject('candidate', '1.1')
             self.tasks.write_text('- [ ] 1.1 A\n- [x] 1.2 B\n')
 
-    def test_external_source_and_local_scenario_bound(self):
+    def test_external_source_and_local_scenario_bound(self) -> None:
         self.assertEqual(self.planning()[0], 0)
         self.spec.write_text(REF)
         self.plan.write_text(PLAN + 'Rule scenario: BR-LIMIT => AC-LOCAL\n')
@@ -101,7 +109,7 @@ class RuleTest(unittest.TestCase):
         self.source.write_text(EXTERNAL.replace('BR-LIMIT', 'BR-OTHER'))
         self.reject('preflight', 'BR-LIMIT')
 
-    def test_reference_never_guesses_or_follows_special_paths(self):
+    def test_reference_never_guesses_or_follows_special_paths(self) -> None:
         self.source.write_text(EXTERNAL)
         for target in ('policies/limits.md#absent', '../limits.md#limit', '/limits.md#limit',
                        'https://host/limits.md#limit', '.git/limits.md#limit', 'missing.md#limit'):
@@ -116,11 +124,10 @@ class RuleTest(unittest.TestCase):
         os.mkfifo(self.source)
         self.reject('planning', 'reference')
 
-    def test_verify_requires_exact_policy_proof_for_each_pair(self):
+    def test_verify_requires_exact_policy_proof_for_each_pair(self) -> None:
         digest = self.run_guard('candidate')[1]['candidate']
-        self.verdict(digest)
+        evidence = self.verdict(digest)
         path = self.change / 'evidence.json'
-        evidence = json.loads(path.read_text())
         self.reject('verify', 'rule_scenarios')
         for proofs in ([], [PROOF, PROOF], [dict(PROOF, proof='characterization')],
                        [dict(PROOF, scenario='AC-OTHER')], [dict(PROOF, rule='BR-OTHER')]):
@@ -133,20 +140,20 @@ class RuleTest(unittest.TestCase):
         self.spec.write_text(SPEC + '\nClarification.\n')
         self.assertEqual(self.run_guard('verify')[0], 1)
 
-    def test_plain_planning_does_not_open_specs(self):
+    def test_plain_planning_does_not_open_specs(self) -> None:
         self.plan.write_text(MARKER + microcontract('1.1'))
         self.spec.unlink()
         self.spec.symlink_to(self.tmp.name)
         self.assertEqual(self.planning()[0], 0)
 
-    def test_standalone_legacy_guard_accepts_ordinary_rule_prose(self):
+    def test_standalone_legacy_guard_accepts_ordinary_rule_prose(self) -> None:
         self.plan.write_text('## Task 1.1\nDocument the business rule.\n')
         self.spec.write_text('The BR-LIMIT label is documentation only.\n')
         script = self.repo / 'guard.py'
         script.write_bytes(base.GUARD.read_bytes())
         self.assertEqual(self.run_guard('candidate', script=script)[0], 0)
 
-    def test_metadata_stays_in_its_own_markdown_section(self):
+    def test_metadata_stays_in_its_own_markdown_section(self) -> None:
         for injection in ('Other section\n=============', '#### Other section', '##### Notes'):
             with self.subTest(heading=injection):
                 self.spec.write_text(SPEC.replace('Rule: BR-LIMIT', injection + '\nRule: BR-LIMIT'))
@@ -154,7 +161,7 @@ class RuleTest(unittest.TestCase):
         self.spec.write_text(SPEC.replace('Scenario ID:', '##### Details\nScenario ID:'))
         self.reject('planning', 'Scenario ID')
 
-    def test_external_id_must_be_unique_across_loaded_sources(self):
+    def test_external_id_must_be_unique_across_loaded_sources(self) -> None:
         self.spec.write_text(REF + REF.replace('BR-LIMIT', 'BR-OTHER').replace('limits.md#limit', 'other.md#other').replace('AC-LOCAL', 'AC-OTHERLOCAL'))
         self.plan.write_text(PLAN + 'Rule scenario: BR-LIMIT => AC-LOCAL\n'
                             'Rule scenario: BR-OTHER => AC-OTHER\nRule scenario: BR-OTHER => AC-OTHERLOCAL\n')
@@ -163,45 +170,75 @@ class RuleTest(unittest.TestCase):
         (self.source.parent / 'other.md').write_text(other + EXTERNAL)
         self.reject('planning', 'BR-LIMIT')
 
-    def test_referenced_definition_can_supply_decision_without_scenarios(self):
+    def test_referenced_definition_can_supply_decision_without_scenarios(self) -> None:
         self.source.write_text(EXTERNAL.split('#### Scenario:')[0])
         self.spec.write_text(REF)
         self.plan.write_text(PLAN.replace('AC-OVER', 'AC-LOCAL'))
         code, report = self.run_guard('candidate')
         self.assertEqual(code, 0, report)
-        self.verdict(report['candidate'])
+        evidence = self.verdict(report['candidate'])
         path = self.change / 'evidence.json'
-        evidence = json.loads(path.read_text())
         evidence['tasks'][0]['rule_scenarios'] = [dict(PROOF, scenario='AC-LOCAL')]
         path.write_text(json.dumps(evidence))
         self.assertEqual(self.run_guard('verify')[0], 0)
         self.source.write_text(self.source.read_text() + 'Changed.\n')
         self.assertEqual(self.run_guard('verify')[0], 1)
 
-    def test_multiline_spec_comments_and_fences_are_examples(self):
+    def test_multiline_spec_comments_and_fences_are_examples(self) -> None:
         fake = '### Requirement: Other\nRule: BR-LIMIT\nDecision: blocked\n'
         self.spec.write_text('<!--\n' + fake + '-->\n~~~md\n' + fake + '~~~\n' + SPEC)
         self.assertEqual(self.planning()[0], 0)
 
-    def test_legacy_spec_rule_is_not_a_material_declaration(self):
+    def test_legacy_spec_rule_is_not_a_material_declaration(self) -> None:
+        import hashlib
+
+        def check_snapshot(report: base.GuardResult, phase: str, *, with_spec: bool) -> None:
+            snapshot = report['projection_snapshot']
+            self.assertIsInstance(snapshot, dict)
+            self.assertEqual(set(snapshot), {'id', 'phase', 'plan_sha256', 'tasks_sha256', 'rules_sha256'})
+            self.assertEqual(snapshot['phase'], phase)
+            self.assertEqual(snapshot['plan_sha256'], hashlib.sha256(self.plan.read_bytes()).hexdigest())
+            self.assertEqual(snapshot['tasks_sha256'], hashlib.sha256(self.tasks.read_bytes()).hexdigest())
+            digest = hashlib.sha256()
+            if with_spec:
+                path = self.spec.relative_to(self.repo).as_posix().encode()
+                data = self.spec.read_bytes()
+                digest.update(len(path).to_bytes(8, 'big') + path + len(data).to_bytes(8, 'big') + data)
+            digest.update(b'[]')
+            self.assertEqual(snapshot['rules_sha256'], digest.hexdigest())
+            fields = {key: value for key, value in snapshot.items() if key != 'id'}
+            identity = [str(self.change), report['base'], report['head'], report['candidate']] if with_spec else [str(self.change)]
+            encoded = json.dumps([fields, identity], sort_keys=True, separators=(',', ':')).encode()
+            self.assertEqual(snapshot['id'], hashlib.sha256(encoded).hexdigest())
+
         self.spec.write_text('### Requirement: Existing\nRule: BR-LEAD-001\n#### Scenario: Existing\n')
-        for plan in (MARKER + microcontract('1.1'), '## Task 1.1\nOld prose plan.\n'):
+        for marked, plan in ((True, MARKER + microcontract('1.1')), (False, '## Task 1.1\nOld prose plan.\n')):
             self.plan.write_text(plan)
-            for phase in ('preflight', 'candidate'):
-                code, report = self.run_guard(phase)
-                self.assertEqual(code, 0, report)
-                self.assertEqual(set(report), {'status', 'notice', 'base', 'head', 'candidate'})
+            code, report = self.run_guard('preflight')
+            self.assertEqual(code, 0, report)
+            expected = {'status', 'notice', 'base', 'head', 'candidate', 'projection_mode'}
+            if marked:
+                expected.add('projection_snapshot')
+            self.assertEqual(set(report), expected)
+            self.assertEqual(report['projection_mode'], 'marked' if marked else 'legacy_unqualified')
+            if marked:
+                check_snapshot(report, 'preflight', with_spec=True)
+            code, report = self.run_guard('candidate')
+            self.assertEqual(code, 0, report)
+            self.assertEqual(set(report), {'status', 'notice', 'base', 'head', 'candidate'})
             self.verdict(report['candidate'])
             self.assertEqual(self.run_guard('verify')[0], 0)
         self.plan.write_text(MARKER + microcontract('1.1'))
         code, report = self.planning()
-        self.assertEqual((code, set(report)), (0, {'status', 'notice'}))
+        self.assertEqual((code, set(report)), (0, {'status', 'notice', 'projection_mode', 'projection_snapshot'}))
+        self.assertEqual(report['projection_mode'], 'marked')
+        check_snapshot(report, 'planning', with_spec=False)
         for field in ('Rule scenario: BR-LEAD-001 => AC-EXAMPLE', 'Rule readiness: blocked'):
             self.plan.write_text(MARKER + microcontract('1.1') + field + '\n')
             for phase in ('planning', 'preflight', 'candidate', 'verify'):
                 self.reject(phase, 'Bridge rule contract')
 
-    def test_noncanonical_task_declarations_do_not_silently_exempt_a_task(self):
+    def test_noncanonical_task_declarations_do_not_silently_exempt_a_task(self) -> None:
         self.tasks.write_text('- [x] 1.1 A\n- [x] 1.2 B\n')
         for malformed in ('- Rule readiness: blocked', ' Rule scenario: BR-LIMIT => AC-OVER',
                           'Rule readiness : blocked'):
@@ -209,15 +246,14 @@ class RuleTest(unittest.TestCase):
                 self.plan.write_text(PLAN + microcontract('1.2') + malformed + '\n')
                 self.reject('candidate', '1.2')
 
-    def test_material_record_shape_is_local_and_multi_scenario_proofs_are_exact(self):
+    def test_material_record_shape_is_local_and_multi_scenario_proofs_are_exact(self) -> None:
         self.tasks.write_text('- [x] 1.1 A\n- [x] 1.2 B\n')
         self.spec.write_text(SPEC + '#### Scenario: At limit\nScenario ID: AC-AT\n')
         self.plan.write_text(PLAN + 'Rule scenario: BR-LIMIT => AC-AT\n' + microcontract('1.2'))
-        self.verdict(self.run_guard('candidate')[1]['candidate'])
+        evidence = self.verdict(self.run_guard('candidate')[1]['candidate'])
         path = self.change / 'evidence.json'
-        evidence = json.loads(path.read_text())
         material = evidence['tasks'][0]
-        evidence['tasks'].append(dict(material, id='1.2', plan='1.2'))
+        evidence['tasks'].append({**material, 'id': '1.2', 'plan': '1.2'})
         material['rule_scenarios'] = [PROOF]
         path.write_text(json.dumps(evidence))
         self.reject('verify', 'rule_scenarios')
@@ -225,7 +261,7 @@ class RuleTest(unittest.TestCase):
         path.write_text(json.dumps(evidence))
         self.assertEqual(self.run_guard('verify')[0], 0)
 
-    def test_duplicate_and_unknown_markers_and_hidden_examples(self):
+    def test_duplicate_and_unknown_markers_and_hidden_examples(self) -> None:
         for value in ('Bridge rule contract: 2\n', RULE_MARKER + RULE_MARKER):
             self.plan.write_text(PLAN.replace(RULE_MARKER, value))
             self.reject('planning', 'Bridge rule contract')
@@ -233,16 +269,15 @@ class RuleTest(unittest.TestCase):
                             '<!-- Rule readiness: blocked -->\n')
         self.assertEqual(set(self.run_guard('candidate')[1]), {'status', 'notice', 'base', 'head', 'candidate'})
 
-    def test_review_removed_pair_cannot_support_any_phase(self):
+    def test_review_removed_pair_cannot_support_any_phase(self) -> None:
         removed = SPEC.replace('ADDED', 'REMOVED').replace('Rule: BR-LIMIT',
             '**Reason**: Retired limit.\n**Migration**: Use the new policy.\nRule: BR-LIMIT')
         self.spec.write_text(removed)
         # Give the old guard a fresh, otherwise sufficient report, so an unrelated
         # stale/missing report cannot mask verify accepting the historical pair.
         _, candidate = self.run_guard('candidate')
-        self.verdict(candidate.get('candidate', 'unavailable'))
+        evidence = self.verdict(candidate.candidate_or('unavailable'))
         path = self.change / 'evidence.json'
-        evidence = json.loads(path.read_text())
         evidence['tasks'][0]['rule_scenarios'] = [PROOF]
         path.write_text(json.dumps(evidence))
         for phase in ('planning', 'preflight', 'candidate', 'verify'):
@@ -256,7 +291,7 @@ class RuleTest(unittest.TestCase):
                 self.spec.write_text(heading + SPEC.split('\n', 1)[1])
                 self.reject('planning', 'BR-LIMIT')
 
-    def test_review_standalone_prose_is_not_a_loader_trigger(self):
+    def test_review_standalone_prose_is_not_a_loader_trigger(self) -> None:
         script = self.repo / 'guard.py'
         script.write_bytes(base.GUARD.read_bytes())
         for prose in ('Document the rule for this scenario.',
@@ -271,7 +306,7 @@ class RuleTest(unittest.TestCase):
             self.plan.write_text('## Task 1.1\n' + field + '\n')
             self.reject('candidate', 'Bridge rule contract')
 
-    def test_review_legacy_auxiliary_link_is_not_a_candidate_input(self):
+    def test_review_legacy_auxiliary_link_is_not_a_candidate_input(self) -> None:
         self.plan.write_text('## Task 1.1\nLegacy plan.\n')
         digest = self.run_guard('candidate')[1]['candidate']
         image = self.repo / 'original.svg'
@@ -291,23 +326,22 @@ class RuleTest(unittest.TestCase):
         self.spec.symlink_to(image)
         self.assertEqual(self.run_guard('candidate')[0], 1)
 
-    def test_external_history_cannot_support_any_phase(self):
+    def test_external_history_cannot_support_any_phase(self) -> None:
         self.spec.write_text(REF.split('#### Scenario:')[0])
         for section in ('REMOVED', 'RENAMED'):
             self.source.write_text(f'## {section} Requirements\n' + EXTERNAL)
             # If candidate succeeds, verify gets fresh, complete evidence for
             # those very bytes; a missing report must not explain the rejection.
             _, candidate = self.run_guard('candidate')
-            self.verdict(candidate.get('candidate', 'unavailable'))
+            evidence = self.verdict(candidate.candidate_or('unavailable'))
             path = self.change / 'evidence.json'
-            evidence = json.loads(path.read_text())
             evidence['tasks'][0]['rule_scenarios'] = [PROOF]
             path.write_text(json.dumps(evidence))
             for phase in ('planning', 'preflight', 'candidate', 'verify'):
                 with self.subTest(section=section, phase=phase):
                     self.reject(phase, 'Rule reference')
 
-    def test_external_history_does_not_shadow_or_supply_current_scenarios(self):
+    def test_external_history_does_not_shadow_or_supply_current_scenarios(self) -> None:
         self.spec.write_text(REF.split('#### Scenario:')[0])
         for heading, subsequent in (('## REMOVED Requirements', '## Current policy'),
                                     ('## RENAMED Requirements ##', '# Current policy'),
@@ -324,7 +358,7 @@ class RuleTest(unittest.TestCase):
                 self.reject('planning', 'AC-OVER')
                 self.plan.write_text(PLAN)
 
-    def test_review_a1_each_material_scenario_must_have_one_id(self):
+    def test_review_a1_each_material_scenario_must_have_one_id(self) -> None:
         extra = '\n#### Scenario: Exactly at the limit\n- **THEN** allow the operation\n'
         for spec in (SPEC, REF):
             with self.subTest(material='reference' if spec == REF else 'definition'):
@@ -333,20 +367,37 @@ class RuleTest(unittest.TestCase):
                 self.plan.write_text(PLAN.replace('AC-OVER', proof['scenario']))
                 self.spec.write_text(spec + extra)
                 _, candidate = self.run_guard('candidate')
-                self.verdict(candidate.get('candidate', 'unavailable'))
+                evidence = self.verdict(candidate.candidate_or('unavailable'))
                 path = self.change / 'evidence.json'
-                evidence = json.loads(path.read_text())
                 evidence['tasks'][0]['rule_scenarios'] = [proof]
                 path.write_text(json.dumps(evidence))
                 for phase in ('planning', 'preflight', 'candidate', 'verify'):
                     with self.subTest(phase=phase):
-                        self.reject(phase, 'Exactly at the limit')
+                        code, report = self.run_guard(phase)
+                        self.assertEqual((code, report['status'], report.get('code')), (1, 'error', 'invalid_input'))
+                        self.assertIn('Scenario ID', report['message'])
+                        self.assertIn('scenario', report['message'])
+                        self.assertIn(':8' if spec == SPEC else ':7', report['message'])
+                        self.assertNotIn('Exactly at the limit', report['message'])
+                        self.assertEqual(report.get('reason'), 'scenario_id_missing')
         self.spec.write_text(REF + extra + 'Scenario ID: AC-AT\nScenario ID: AC-AGAIN\n')
-        self.reject('planning', 'Exactly at the limit')
+        for phase in ('planning', 'preflight', 'candidate', 'verify'):
+            code, report = self.run_guard(phase)
+            self.assertEqual((code, report['status'], report.get('code')), (1, 'error', 'invalid_input'))
+            self.assertEqual(report.get('reason'), 'scenario_id_invalid_or_duplicate')
+            self.assertIn('Scenario ID', report['message'])
+            self.assertIn(':7', report['message'])
+            self.assertNotIn('Exactly at the limit', report['message'])
         self.spec.write_text(REF + extra.replace('Scenario: Exactly', 'Scenario:Exactly'))
-        self.reject('planning', 'Exactly at the limit')
+        for phase in ('planning', 'preflight', 'candidate', 'verify'):
+            code, report = self.run_guard(phase)
+            self.assertEqual((code, report['status'], report.get('code')), (1, 'error', 'invalid_input'))
+            self.assertEqual(report.get('reason'), 'scenario_id_missing')
+            self.assertIn('Scenario ID', report['message'])
+            self.assertIn(':7', report['message'])
+            self.assertNotIn('Exactly at the limit', report['message'])
 
-    def test_review_a4_decision_prose_is_not_a_rule_declaration(self):
+    def test_review_a4_decision_prose_is_not_a_rule_declaration(self) -> None:
         editorial = ('\n### Requirement: Keep the copy\nDecision: keep the existing copy\n'
                      '#### Scenario: Existing copy\n- **THEN** keep the existing wording\n')
         self.spec.write_text(SPEC + editorial)
@@ -360,7 +411,8 @@ class RuleTest(unittest.TestCase):
         self.spec.write_text(SPEC.replace('Decision: approved', 'Decision: keep the existing copy'))
         self.reject('planning', 'Decision')
 
-    def shared_change(self, capability):
+    def shared_change(self, capability: str) -> tuple[Path, str]:
+        """Stage a consuming spec and a changed owner for a shared rule."""
         baseline = f'openspec/specs/{capability}/spec.md'
         self.source = self.repo / baseline
         self.source.parent.mkdir(parents=True)
@@ -373,7 +425,7 @@ class RuleTest(unittest.TestCase):
         self.plan.write_text(PLAN.replace('AC-OVER', 'AC-NEW') + 'Rule scenario: BR-LIMIT => AC-LOCAL\n')
         return owner, modified
 
-    def test_review_a3_modified_shared_rule_resolves_before_or_after_consumer(self):
+    def test_review_a3_modified_shared_rule_resolves_before_or_after_consumer(self) -> None:
         for capability, current_ac in (('aaa-owner', 'AC-OVER'), ('zzz-owner', 'AC-NEW')):
             with self.subTest(capability=capability):
                 owner, modified = self.shared_change(capability)
@@ -386,14 +438,14 @@ class RuleTest(unittest.TestCase):
                 self.assertEqual(self.run_guard('preflight')[0], 0)
                 code, candidate = self.run_guard('candidate')
                 self.assertEqual(code, 0, candidate)
-                self.verdict(candidate['candidate'])
+                evidence = self.verdict(candidate['candidate'])
                 path = self.change / 'evidence.json'
-                evidence = json.loads(path.read_text())
-                evidence['tasks'][0]['rule_scenarios'] = [dict(PROOF), dict(PROOF, scenario='AC-LOCAL')]
+                proofs = [dict(PROOF), dict(PROOF, scenario='AC-LOCAL')]
+                evidence['tasks'][0]['rule_scenarios'] = proofs
                 path.write_text(json.dumps(evidence))
                 if current_ac != 'AC-OVER':
                     self.reject('verify', 'rule_scenarios')
-                evidence['tasks'][0]['rule_scenarios'][0]['scenario'] = current_ac
+                proofs[0]['scenario'] = current_ac
                 path.write_text(json.dumps(evidence))
                 self.assertEqual(self.run_guard('verify')[0], 0)
                 self.source.write_text(self.source.read_text() + '\nBaseline wording changes.\n')
@@ -402,7 +454,7 @@ class RuleTest(unittest.TestCase):
                 owner.unlink()
                 owner.parent.rmdir()
 
-    def test_review_a3_rejects_other_paths_headings_and_independent_definitions(self):
+    def test_review_a3_rejects_other_paths_headings_and_independent_definitions(self) -> None:
         owner, modified = self.shared_change('owner')
         original_ref = self.spec.read_text()
         other = self.repo / 'openspec/specs/unrelated/spec.md'
@@ -431,14 +483,13 @@ class RuleTest(unittest.TestCase):
         self.plan.write_text(self.plan.read_text().replace('AC-NEW', 'AC-OVER'))
         self.reject('preflight', 'AC-OVER')
 
-    def test_adjust_a4_reserved_decision_requires_a_rule(self):
+    def test_adjust_a4_reserved_decision_requires_a_rule(self) -> None:
         req = '\n### Requirement: Existing copy\nDecision: {}\n'
         for decision in ('approved', 'proposed', 'blocked'):
             self.spec.write_text(SPEC + req.format(decision))
             _, candidate = self.run_guard('candidate')
-            self.verdict(candidate.get('candidate', 'unavailable'))
+            evidence = self.verdict(candidate.candidate_or('unavailable'))
             path = self.change / 'evidence.json'
-            evidence = json.loads(path.read_text())
             evidence['tasks'][0]['rule_scenarios'] = [PROOF]
             path.write_text(json.dumps(evidence))
             for phase in ('planning', 'preflight', 'candidate', 'verify'):

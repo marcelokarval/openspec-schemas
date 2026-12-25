@@ -85,7 +85,7 @@ PR #970 review 提出三個顧慮,本 schema 在 v1 已具體應對。Claude 在
 |------|------|
 | #3 主動 commit 使用者 git | **完全移除**。Step 0 改為 skill PRECHECK,只驗 skill 不動 git |
 | #1 與 Superpowers 強耦合無 capability detection | 明確對應可用 skill 名稱與實際呼叫；verify / retrospective 使用明確 base、manifest 與 guard，缺失即停止。 |
-| #2 verify 時序錯位(以及 retrospective 同型) | 已知限制,在 bridge README 的「設計觸點 #6」文件化。完整修法等 OpenSpec 引擎引入 `post_apply` phase。Layer 2 evidence-based PRECHECK 是當前緩解 |
+| #2 verify 時序錯位(以及 retrospective 同型) | 已知限制：graph 依賴不代表實際完成順序；具體 guard 與執行順序見 [bridge README 的「前置檢查與驗證」](./superpowers-bridge/README.zh-TW.md#前置檢查與驗證)。完整修法等 OpenSpec 引擎引入 `post_apply` phase。Layer 2 evidence-based PRECHECK 是當前緩解 |
 
 **修 schema 時的紅旗** —— 以下行為**不要做**(會反 PR #970 的應對):
 
