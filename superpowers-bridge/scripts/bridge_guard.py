@@ -717,7 +717,7 @@ def check_planning_canonical_claims(root: Path, relative: str, scope: CoverageSc
 
 
 def planning(change: str, repo: str | None, require_coverage: bool = False,
-             capture: list[ProjectionCapture] | None = None, *, require_skills: bool = False) -> GuardReport:
+             capture: list[ProjectionCapture] | None = None, require_skills: bool = False) -> GuardReport:
     """Validate planning structure without requiring a candidate manifest."""
     root = Path(change).absolute()
     if root.resolve(strict=True) != root:
@@ -1450,7 +1450,7 @@ def main() -> int:
         if project:
             assert args.phase is not None
             args.command = args.phase
-        result = (planning(args.change, args.repo, args.require_coverage, captures, require_skills=args.require_skills)
+        result = (planning(args.change, args.repo, args.require_coverage, captures, args.require_skills)
                   if args.command == 'planning' else run(args, captures))
         if project:
             if not captures:
