@@ -1,6 +1,7 @@
 # Implementation plan
 
 Bridge task contract: 1
+Bridge skill contract: 1
 <!-- Only for material rules: add the following marker as a plain line alongside the task marker. Omit it and all rule fields otherwise. -->
 <!-- Bridge rule contract: 1 -->
 
@@ -22,6 +23,10 @@ Bridge task contract: 1
 <!-- Planning: keep the marker and fill one microcontract per executable tasks.md ID. For non-root tasks, replace Needs: none with one Needs: ID => output-id line per dependency; copy that task's exact Produces identifier. -->
 - Outcome: <!-- What can a reviewer accept independently? -->
 - Owner/resolver: <!-- Who owns this outcome or resolves a material open decision? -->
+<!-- For each role replace the placeholder with global:relative/path, comma-space separated, or none with a rationale in the mapping above. -->
+- Skills executor: <required>
+- Skills reviewer: <required>
+- Skills qa: <required>
 - Inputs: <!-- Required inputs other than Needs, or none -->
 - Produces: <!-- One exact output identifier; Outcome describes what it delivers -->
 - Write paths: <!-- Exact repo-relative paths separated by commas, or none -->

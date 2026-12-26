@@ -89,6 +89,12 @@ artifacts:
       IDs and proven progress; assign new IDs to new work and update affected
       references in both artifacts. tasks.md stays the canonical checklist; do not
       create task files or another tracker.
+      For new plans since 2.2 keep Bridge skill contract: 1 and pass --require-skills
+      to every bridge_guard command in addition to the coverage requirements.
+      Under each literal task ID select skills for executor, reviewer and qa
+      from the destination's trusted registry. Use exact global: paths or none
+      with rationale. Hand off each role's list; revalidate on the target host.
+      Do not infer invocation or permission from selection. Preserve older plans.
       For a new plan keep Bridge task contract: 1. Fill every microcontract under
       its ## Task X.Y heading: outcome, owner/resolver, other inputs, dependency
       IDs and exact needed outputs, produced output, exact write paths and

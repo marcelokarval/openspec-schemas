@@ -2,6 +2,35 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md)
 
+## Skill contract (2.2)
+
+For new plans keep `Bridge task contract: 1` and `Bridge skill contract: 1`
+above the first task. Use exactly three declarations per literal task ID:
+
+```text
+## Task 1.2: Design
+- Skills executor: global:db/design, global:testing
+- Skills reviewer: global:review
+- Skills qa: none
+```
+
+These are illustrative IDs. Select real entries at planning time. Explain `none`
+in the mapping, separate actual invocation evidence, and hand off by ID and role.
+Pass `--require-skills` to every guard command for new work, in addition to
+coverage flags. This prevents a missing or removed marker being treated as legacy.
+Older plans without skill declarations still work without the flag. Marked plans
+are always checked by both the guard and the DAG parser.
+
+Provision `~/.config/openspec/bridge-skills.tsv` on each destination independently
+from a trusted revision, never from project input. Each unique row is three
+tab-separated fields: `global:<directory below ~/.agents/skills>`, lowercase
+SHA-256 of that revision's `SKILL.md`, and comma-separated allowed roles
+(`executor,reviewer,qa`) or `disabled`. Review and refresh pins when updating
+the library. Bare names, other origins, links and stale bytes are not accepted.
+Validation checks availability of the pinned document for that role here, not
+runtime discovery, tool permissions, dependencies or observed use. It never
+installs or runs a skill. Recheck on the destination before execution.
+
 This bundle connects [OpenSpec](https://github.com/Fission-AI/OpenSpec)
 artifacts with [Superpowers](https://github.com/obra/superpowers) planning and
 execution discipline. The schema remains prompt guidance, not runtime enforcement.

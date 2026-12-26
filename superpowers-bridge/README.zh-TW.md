@@ -2,6 +2,14 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md)
 
+## 技能契約（2.2）
+
+新計畫保留 `Bridge skill contract: 1`，每個任務 ID 分列 executor、reviewer、qa。
+每次執行 guard 加上 `--require-skills`。舊計畫不必自動遷移。
+在每台目標主機從可信版本建立 `~/.config/openspec/bridge-skills.tsv`，以定位字元
+分隔完整 `global:` 路徑、SKILL.md 的 SHA-256 和允許的角色。驗證不代表已執行或授權。
+詳見[格式與範例](README.md#skill-contract-22)。
+
 本套件結合 [OpenSpec](https://github.com/Fission-AI/OpenSpec) 文件與
 [Superpowers](https://github.com/obra/superpowers) 規劃及執行紀律。schema
 只是提示指引，不是執行期強制機制。來源版本清單選定 CI 使用 OpenSpec 2.4.1，

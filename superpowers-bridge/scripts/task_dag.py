@@ -176,6 +176,7 @@ class PlannedTask:
     writes: tuple[str, ...] = ()
     resources: tuple[str, ...] = ()
     characterization: bool = False
+    skills: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 Checkboxes: TypeAlias = dict[str, tuple[str, str]]
@@ -302,6 +303,8 @@ def marked_contract(text: str) -> bool:
     markers = [line for _, line in content_lines(text, contract=True) if MARKER_PREFIX.match(line)]
     if len(markers) > 1 or (markers and markers[0].strip(" \t") != CONTRACT_MARKER):
         raise TaskDiagnostic('marker')
+    if not markers and any(SKILL_PREFIX.match(line) for _, line in content_lines(text, contract=True)):
+        raise ContractError('skill declarations require a task contract')
     return bool(markers)
 
 
@@ -334,12 +337,17 @@ def marked_field(line: str, number: int, task_id: str) -> tuple[str, str] | None
     return name, value.strip(" \t")
 
 
-def read_plan(text: str, *, marked: bool = False) -> TaskPlan:
+SKILL_PREFIX = re.compile(r'^\s*(?:Bridge\s+skill\s+contract\b|[-*+]\s+Skills\s+\w+\s*:)', re.I)
+SKILL_FIELD = re.compile(r'- Skills (executor|reviewer|qa): (.+)')
+
+
+def read_plan(text: str, *, marked: bool = False, require_skills: bool = False) -> TaskPlan:
     """Parse tasks by ID, using strict microcontracts only for marked plans."""
     tasks: TaskPlan = {}
     current = None
     previous_number, previous_paragraph = 0, False
     source = contract_lines(text) if marked else content_lines(text)
+    skill_marker = False
     for number, line in source:
         underline = SETEXT_UNDERLINE.fullmatch(line)
         setext_heading = underline and previous_paragraph and number == previous_number + 1
@@ -347,6 +355,15 @@ def read_plan(text: str, *, marked: bool = False) -> TaskPlan:
         previous_paragraph = (bool(line.strip(" \t")) and not underline
                               and not line.startswith(("    ", "\t"))
                               and not NON_PARAGRAPH.match(line))
+        if marked and SKILL_PREFIX.match(line):
+            if line == 'Bridge skill contract: 1' and not tasks and not skill_marker:
+                skill_marker = True
+                continue
+            entry = SKILL_FIELD.fullmatch(line)
+            if not entry or not skill_marker or current is None or entry[1] in tasks[current].skills:
+                raise ContractError(f'plan.md:{number}: misplaced, invalid or duplicate skill declaration')
+            tasks[current].skills[entry[1]] = () if entry[2] == 'none' else tuple(entry[2].split(', '))
+            continue
         match = PLAN_TASK.fullmatch(line)
         if match:
             current, title = match.groups()
@@ -378,6 +395,14 @@ def read_plan(text: str, *, marked: bool = False) -> TaskPlan:
             if len(set(parents)) != len(parents):
                 raise GraphDiagnostic('duplicate_dependency', [current], 'plan.md', number)
             task.parents = tuple(sorted(parents, key=id_key))
+    if require_skills and not skill_marker:
+        raise ContractError('Bridge skill contract: 1 required')
+    if skill_marker:
+        from skill_contract import validate
+        try:
+            validate({key: task.skills for key, task in tasks.items()})
+        except ValueError as error:
+            raise ContractError(str(error)) from error
     return tasks
 
 
@@ -475,10 +500,10 @@ def validate_task(task_id: str, task: PlannedTask) -> None:
         invalid('needs_dependencies')
 
 
-def read_contract(plan_text: str, tasks_text: str) -> tuple[TaskPlan, Checkboxes, Graph]:
+def read_contract(plan_text: str, tasks_text: str, *, require_skills: bool = False) -> tuple[TaskPlan, Checkboxes, Graph]:
     """Validate marked content and return the same graph model used by the DAG CLI."""
     try:
-        plan = read_plan(plan_text, marked=True)
+        plan = read_plan(plan_text, marked=True, require_skills=require_skills)
         boxes = read_checkboxes(tasks_text, marked=True)
         graph = derive_graph(plan, boxes)
         for task_id in graph[0]:

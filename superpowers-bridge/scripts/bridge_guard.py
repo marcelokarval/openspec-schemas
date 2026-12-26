@@ -238,6 +238,7 @@ class Arguments(argparse.Namespace):
     base: str | None
     change: str
     require_coverage: bool
+    require_skills: bool = False
     phase: Literal['planning', 'preflight'] | None
     snapshot: str | None
     format: Literal['ascii', 'mermaid', 'json'] | None
@@ -448,7 +449,8 @@ def has_prefix(data: bytes, pattern: re.Pattern[bytes]) -> bool:
     return False
 
 
-def contract_inputs(plan_bytes: bytes, tasks_bytes: bytes, *, required: bool = False) -> MarkedPlan | None:
+def contract_inputs(plan_bytes: bytes, tasks_bytes: bytes, *, required: bool = False,
+                    require_skills: bool = False) -> MarkedPlan | None:
     """Return decoded marked plan text, task contracts, and task checkboxes.
 
     Without an active marker, return None for a legacy plan or raise
@@ -464,11 +466,11 @@ def contract_inputs(plan_bytes: bytes, tasks_bytes: bytes, *, required: bool = F
 
     try:
         if not marked_contract(decode_artifact(plan_bytes, errors='replace')):
-            if required:
+            if required or require_skills:
                 raise KnownContract('marker_required')
             return None
         plan_text = decode_artifact(plan_bytes)
-        plan, checkboxes, _ = read_contract(plan_text, decode_artifact(tasks_bytes))
+        plan, checkboxes, _ = read_contract(plan_text, decode_artifact(tasks_bytes), require_skills=require_skills)
         return plan_text, plan, checkboxes
     except MarkupError as error:
         raise InvalidMarkup(error.artifact, error.line, error.kind) from error
@@ -715,7 +717,7 @@ def check_planning_canonical_claims(root: Path, relative: str, scope: CoverageSc
 
 
 def planning(change: str, repo: str | None, require_coverage: bool = False,
-             capture: list[ProjectionCapture] | None = None) -> GuardReport:
+             capture: list[ProjectionCapture] | None = None, *, require_skills: bool = False) -> GuardReport:
     """Validate planning structure without requiring a candidate manifest."""
     root = Path(change).absolute()
     if root.resolve(strict=True) != root:
@@ -723,7 +725,7 @@ def planning(change: str, repo: str | None, require_coverage: bool = False,
     stamps: ReadStamps = {}
     plan = safe_read(root, 'plan.md', stamps=stamps)
     tasks_bytes = safe_read(root, 'tasks.md', stamps=stamps)
-    marked = contract_inputs(plan, tasks_bytes, required=True)
+    marked = contract_inputs(plan, tasks_bytes, required=True, require_skills=require_skills)
     if marked is not None:
         characterization_tasks(marked[1])
     coverage: dict[str, str] | None = None
@@ -1236,7 +1238,7 @@ def run(args: Arguments, capture: list[ProjectionCapture] | None = None) -> Guar
     plan_bytes, tasks_bytes = (contents[rel + '/' + name] for name in ('plan.md', 'tasks.md'))
     if coverage_requested and plan_bytes != plan_probe:
         raise CoverageNotQualified([], [('inventory_unverified', None)], set())
-    marked = contract_inputs(plan_bytes, tasks_bytes)
+    marked = contract_inputs(plan_bytes, tasks_bytes, require_skills=args.require_skills)
     external: dict[str, bytes] = {}
     policy: Policy | None = None
     if coverage_requested:
@@ -1428,6 +1430,7 @@ def main() -> int:
     for name in ('repo', 'base', 'change'):
         parser.add_argument('--' + name, required=name == 'change')
     parser.add_argument('--require-coverage', action='store_true')
+    parser.add_argument('--require-skills', action='store_true')
     parser.add_argument('--phase', choices=['planning', 'preflight'])
     parser.add_argument('--snapshot')
     parser.add_argument('--format', choices=['ascii', 'mermaid', 'json'])
@@ -1447,7 +1450,8 @@ def main() -> int:
         if project:
             assert args.phase is not None
             args.command = args.phase
-        result = planning(args.change, args.repo, args.require_coverage, captures) if args.command == 'planning' else run(args, captures)
+        result = (planning(args.change, args.repo, args.require_coverage, captures, require_skills=args.require_skills)
+                  if args.command == 'planning' else run(args, captures))
         if project:
             if not captures:
                 raise InvalidContract()
