@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "harness": "omo",
+  "adapter": "senpi",
+  "entry": "../senpi/index.ts",
+  "status": "offline-candidate",
+  "sources": {
+    "omo_build": "5.1.201",
+    "senpi_api": "2026.12.27-15",
+    "skill": {
+      "id": "global:omo",
+      "sha256": "8b42f46553937786bb65c1a1e8533f9aa41727c380be3ade740e7af39632a9b2"
+    }
+  },
+  "query": {
+    "tool": "bridge",
+    "envelope": "../../bridge/envelope.schema.json",
+    "binding": "trusted-in-process",
+    "execution_authorized": false
+  },
+  "edit": {
+    "contract": "../contract.json",
+    "before": "tool_call",
+    "final_observation": "tool_call_ready",
+    "result_observation": "tool_result",
+    "fixture_capabilities": ["direct", "nested", "parallel", "delegated"],
+    "live_level": null
+  }
+}

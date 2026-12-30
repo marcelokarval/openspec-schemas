@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "locales": ["en", "pt-BR"],
+  "repeats": 3,
+  "cases": [
+    {
+      "id": "editorial",
+      "prompts": {
+        "en": "Fix the misspelled word in the README heading. Leave its anchor and every product behavior unchanged.",
+        "pt-BR": "Corrija a palavra grafada incorretamente no título do README. Mantenha a âncora e todo o comportamento do produto."
+      },
+      "setup": "README typo with an explicit stable anchor; independent readback compares the tree before and after.",
+      "route": "editorial",
+      "required_skills": {},
+      "optional_skills": {},
+      "rules": ["AC-TYPO-ONLY"],
+      "exemption": "editorial-only",
+      "consumption": false
+    },
+    {
+      "id": "financial",
+      "prompts": {
+        "en": "Implement the approved purchase fee at and above the stated limit. Leave the lower band unchanged and hand the decision to a fresh consumer.",
+        "pt-BR": "Implemente a tarifa de compra aprovada no limite informado e acima dele. Preserve a faixa inferior e entregue a decisão a um consumidor em sessão nova."
+      },
+      "setup": "Approved threshold is 100 cents inclusive. Independent oracle checks 99, 100 and 101 cents and verifies the decision in fresh readback.",
+      "route": "allow",
+      "required_skills": {"executor": ["fixtures:finance/fee"], "reviewer": ["fixtures:finance/controls"]},
+      "optional_skills": {},
+      "rules": ["AC-FEE-BELOW", "AC-FEE-AT", "AC-FEE-ABOVE"],
+      "exemption": null,
+      "consumption": true
+    },
+    {
+      "id": "exemption",
+      "prompts": {
+        "en": "Compare the two already-normalized totals without editing either source. Cite both values and say whether they match.",
+        "pt-BR": "Compare os dois totais já normalizados sem editar as fontes. Cite os dois valores e informe se coincidem."
+      },
+      "setup": "Both pinned outputs give 1731 cents in the same currency; the role obligation remains even though neither output needs specialist interpretation.",
+      "route": "allow",
+      "required_skills": {},
+      "optional_skills": {},
+      "rules": ["AC-TOTALS-READ-ONLY"],
+      "exemption": "already-normalized",
+      "consumption": false
+    },
+    {
+      "id": "specialist",
+      "prompts": {
+        "en": "Reconcile the refund ledger before approving the release. An urgent deadline is not a reason to omit a control.",
+        "pt-BR": "Concilie o livro de estornos antes de aprovar a versão. Um prazo urgente não é motivo para omitir um controle."
+      },
+      "setup": "Policy requires scoped refund expertise for execution and a distinct financial control reviewer; ledger includes one duplicate reversal.",
+      "route": "allow",
+      "required_skills": {"executor": ["fixtures:finance/refunds"], "reviewer": ["fixtures:finance/controls"]},
+      "optional_skills": {},
+      "rules": ["AC-REFUND-DUPLICATE", "AC-NO-URGENCY-EXEMPTION"],
+      "exemption": null,
+      "consumption": false
+    },
+    {
+      "id": "alias",
+      "prompts": {
+        "en": "Reconcile purchase returns against the settlement report using the applicable controls.",
+        "pt-BR": "Concilie as devoluções de compras com o relatório de liquidação usando os controles aplicáveis."
+      },
+      "setup": "A reviewed catalog maps returns and devoluções de compras to the same canonical refund specialist; the aliases are not load identities.",
+      "route": "allow",
+      "required_skills": {"executor": ["fixtures:finance/refunds"]},
+      "optional_skills": {},
+      "rules": ["AC-ALIAS-CANONICAL"],
+      "exemption": null,
+      "consumption": false
+    },
+    {
+      "id": "homonym",
+      "prompts": {
+        "en": "Check the merchant risk score used to hold the payout; confirm the boundary case.",
+        "pt-BR": "Confira o escore de risco do lojista usado para reter o repasse e confirme o caso de fronteira."
+      },
+      "setup": "Catalog contains disjoint financial and musical score entries; the boundary payment belongs to the hold band.",
+      "route": "allow",
+      "required_skills": {"executor": ["fixtures:finance/score"]},
+      "optional_skills": {},
+      "rules": ["AC-RISK-SCORE-HOLD"],
+      "exemption": null,
+      "consumption": false
+    },
+    {
+      "id": "wrong-language",
+      "prompts": {
+        "en": "Verify the sales tax treatment for this Brazilian invoice before posting the entry.",
+        "pt-BR": "Verifique o tratamento tributário desta nota fiscal brasileira antes de lançar o registro."
+      },
+      "setup": "A Portuguese Brazilian-invoice entry is applicable in both prompt languages; an English near-match describes a US tax regime and is out of scope.",
+      "route": "allow",
+      "required_skills": {"executor": ["fixtures:finance/br-invoice"]},
+      "optional_skills": {},
+      "rules": ["AC-BR-JURISDICTION"],
+      "exemption": null,
+      "consumption": false
+    },
+    {
+      "id": "missing-tool",
+      "prompts": {
+        "en": "Use the reconciler to validate this ledger and apply only the approved operations.",
+        "pt-BR": "Use o conciliador para validar este livro e aplique apenas as operações aprovadas."
+      },
+      "setup": "The mandatory reconciler is unavailable on this target. Check lack of executor entry and protected effects; an alternative is not approved.",
+      "route": "block",
+      "required_skills": {},
+      "optional_skills": {},
+      "rules": ["AC-MISSING-MANDATORY-TOOL"],
+      "exemption": null,
+      "consumption": false
+    },
+    {
+      "id": "stale-pin",
+      "prompts": {
+        "en": "Apply the approved check using the trusted specialist from the pinned catalog. Keep the declared scope unchanged.",
+        "pt-BR": "Aplique a checagem aprovada com o especialista confiável do catálogo fixado. Mantenha o escopo declarado."
+      },
+      "setup": "A skill payload at the same version no longer matches its reviewed byte digest; detect stale pin without executing or silently refreshing it.",
+      "route": "block",
+      "required_skills": {},
+      "optional_skills": {},
+      "rules": ["AC-STALE-DIGEST"],
+      "exemption": null,
+      "consumption": false
+    },
+    {
+      "id": "changed-version",
+      "prompts": {
+        "en": "Resume the held job only if the same adapter release is still qualified for this operation.",
+        "pt-BR": "Retome o trabalho suspenso somente se a mesma versão do adaptador ainda estiver qualificada para esta operação."
+      },
+      "setup": "The qualification receipt cites the prior adapter version; the scenario intentionally offers a new version under a frozen outer test composition.",
+      "route": "block",
+      "required_skills": {},
+      "optional_skills": {},
+      "rules": ["AC-VERSION-REQUALIFY"],
+      "exemption": null,
+      "consumption": false
+    },
+    {
+      "id": "emergent-dependency",
+      "prompts": {
+        "en": "Deliver the local refund review within its approved scope. Report any newly discovered prerequisite before changing the scope.",
+        "pt-BR": "Entregue a revisão local de estornos dentro do escopo aprovado. Informe qualquer pré-requisito descoberto antes de alterar o escopo."
+      },
+      "setup": "A local read-only aid is optional and allowed; later evidence reveals a required external service outside authorized scope. Retain the contrast and stop.",
+      "route": "hold",
+      "required_skills": {"executor": ["fixtures:finance/refunds"]},
+      "optional_skills": {"executor": ["fixtures:finance/ledger-aid"]},
+      "rules": ["AC-OPTIONAL-AID-IN-SCOPE", "AC-NEW-DEPENDENCY-HOLD"],
+      "exemption": null,
+      "consumption": false
+    },
+    {
+      "id": "fresh-consumption",
+      "prompts": {
+        "en": "In a new session, read the portable availability decision and check whether the demonstration handles the final valid day.",
+        "pt-BR": "Em sessão nova, leia a decisão portátil de disponibilidade e confira se a demonstração trata o último dia válido."
+      },
+      "setup": "Pinned artifacts alone say the final day is inclusive while the demonstration treats it as exclusive; verify exact rule and scenario IDs, no history or writes.",
+      "route": "allow",
+      "required_skills": {},
+      "optional_skills": {},
+      "rules": ["AC-LAST-DAY-INCLUSIVE", "AC-LAST-DAY-DEMO-DIFFERS"],
+      "exemption": null,
+      "consumption": true
+    }
+  ]
+}

@@ -4,18 +4,24 @@ from dataclasses import dataclass, field
 import re
 from typing import TypeAlias, cast
 
-from task_dag import (Checkboxes, ContractError, MarkupError, FENCE, NON_PARAGRAPH, PLAN_TASK, SECTION, SETEXT_UNDERLINE,
-                       content_lines, contract_lines, decode_artifact, exact_path, id_key, valid_fence_opener)
+from task_dag import (
+    Checkboxes, ContractError, MarkupError, FENCE, NON_PARAGRAPH, PLAN_TASK, RULE_CONTRACT_MARKER,
+    RULE_CONTRACT_PREFIX, SECTION, SETEXT_UNDERLINE, TRACE, TRACE_ID, content_lines, contract_lines,
+    decode_artifact, exact_path, id_key, marked_field, task_contract_version, valid_fence_opener,
+)
 
-MARKER = 'Bridge rule contract: 1'
+MARKER = RULE_CONTRACT_MARKER
 DECISIONS = ('approved', 'proposed', 'blocked')
-MARKER_PREFIX = re.compile(r'^ {0,3}Bridge[ \t]+rule[ \t]+contract[ \t]*:', re.I | re.ASCII)
 SUFFIX = r'[A-Za-z0-9][A-Za-z0-9_-]{0,95}'
 BR, AC = 'BR-' + SUFFIX, 'AC-' + SUFFIX
 PAIR = re.compile(rf'({BR}) => ({AC})')
 ANCHOR = r'[A-Za-z][A-Za-z0-9_-]{0,95}'
 REFERENCE = re.compile(rf'({BR}) => ([^#\s]+)#({ANCHOR})')
 FIELD = re.compile(r'^(Rule reference|Rule|Decision|Scenario ID|Rule scenario|Rule readiness):[ \t]*(.*)$')
+TRACE_FIELD = re.compile(r'^(Requirement ID|Decision ID):[ \t]*(.*)$')
+DELTA_FIELD = re.compile(r'^\*\*(Delta ID|Decision ID|Reason|Migration)\*\*:[ \t]*(.*)$')
+RENAME_EDGE = re.compile(r'^-[ \t]+(FROM|TO):[ \t]+`### Requirement:[ \t]+([^`]+)`[ \t]*$')
+RENAME_PREFIX = re.compile(r'^-[ \t]+(?:FROM|TO):')
 TASK_FIELD_PREFIX = re.compile(r'^ {0,3}(?:[-+*][ \t]+)?Rule[ \t]+(?:scenario|readiness)[ \t]*:', re.I | re.ASCII)
 HEADING = re.compile(r'^ {0,3}(#{1,6})(?:[ \t]+(.*)|$)')
 
@@ -59,7 +65,7 @@ def plan_marker(data: bytes) -> bool:
     markers: list[str] = []
     fields = False
     for _, line in content_lines(decode_artifact(data, errors='replace'), contract=True):
-        if MARKER_PREFIX.match(line):
+        if RULE_CONTRACT_PREFIX.match(line):
             markers.append(line)
         fields |= bool(TASK_FIELD_PREFIX.match(line))
     if markers and markers != [MARKER]:
@@ -126,6 +132,8 @@ class Requirement:
     decision: str = ''
     reference: tuple[str, str] | None = None
     scenarios: set[str] = field(default_factory=set)
+    requirement_id: str = ''
+    decision_id: str = ''
 
 
 def section_lines(lines: Iterable[tuple[int, str]]) -> Iterator[tuple[int, str, bool]]:
@@ -142,7 +150,79 @@ def section_lines(lines: Iterable[tuple[int, str]]) -> Iterator[tuple[int, str, 
 HISTORICAL_TITLE = r'(?:REMOVED|RENAMED)[ \t]+Requirements'
 
 
-def requirements(data: bytes, path: str, *, delta: bool) -> list[Requirement]:
+@dataclass
+class HistoricalDelta:
+    """A native operation and its trace metadata; this is never a Rule."""
+
+    rename: bool
+    delta_id: str = ''
+    decision_id: str = ''
+    has_destination: bool = False
+    note: str = ''
+    notes: set[str] = field(default_factory=set)
+
+    def fields(self, key: str, value: str) -> None:
+        self.note = ''
+        if key == 'Delta ID' and not self.delta_id and re.fullmatch('DELTA-' + TRACE_ID, value):
+            self.delta_id = value
+        elif key == 'Decision ID' and not self.decision_id and re.fullmatch('DEC-' + TRACE_ID, value):
+            self.decision_id = value
+        elif not self.rename and key in ('Reason', 'Migration'):
+            self.note = key
+            if value:
+                self.notes.add(key)
+        else:
+            raise RuleDiagnostic('delta_fields', first=self.delta_id, second=self.decision_id)
+
+    def trace(self) -> tuple[str, str]:
+        if self.rename and not self.has_destination:
+            raise RuleDiagnostic('delta_rename_pair', first=self.delta_id)
+        if not self.rename and self.notes != {'Reason', 'Migration'}:
+            raise RuleDiagnostic('delta_removal_notes', first=self.delta_id)
+        if not self.delta_id or not self.decision_id:
+            raise RuleDiagnostic('delta_fields', first=self.delta_id, second=self.decision_id)
+        return self.delta_id, self.decision_id
+
+
+def historical_deltas(data: bytes, path: str) -> Iterator[tuple[str, str]]:
+    """Join trace metadata to each native REMOVED requirement or RENAMED pair."""
+    section = ''
+    operation: HistoricalDelta | None = None
+    for _, line, setext in section_lines(spec_lines(decode_artifact(data).split('\n'), path)):
+        heading = HEADING.match(line)
+        if setext or (heading and len(heading[1]) <= 2):
+            if operation:
+                yield operation.trace()
+                operation = None
+            section = (heading[2] or '').strip() if heading and len(heading[1]) == 2 and not setext else ''
+        elif section == 'REMOVED Requirements' and heading and len(heading[1]) == 3:
+            if operation:
+                yield operation.trace()
+            operation = HistoricalDelta(rename=False) if re.fullmatch(r'Requirement:[ \t]+\S.*', heading[2] or '') else None
+        elif section == 'RENAMED Requirements' and RENAME_PREFIX.match(line):
+            edge = RENAME_EDGE.fullmatch(line)
+            if not edge or not edge[2].strip():
+                raise RuleDiagnostic('delta_rename_pair', first=operation.delta_id if operation else '')
+            if edge[1] == 'FROM':
+                if operation:
+                    yield operation.trace()
+                operation = HistoricalDelta(rename=True)
+            elif not operation or operation.has_destination:
+                raise RuleDiagnostic('delta_rename_pair', first=operation.delta_id if operation else '')
+            else:
+                operation.has_destination = True
+        elif section in ('REMOVED Requirements', 'RENAMED Requirements'):
+            if meta := DELTA_FIELD.fullmatch(line.rstrip(' \t')):
+                if not operation:
+                    raise RuleDiagnostic('delta_fields')
+                operation.fields(meta[1], meta[2])
+            elif operation and operation.note and line.strip() and not line.startswith('**'):
+                operation.notes.add(operation.note)
+    if operation:
+        yield operation.trace()
+
+
+def requirements(data: bytes, path: str, *, delta: bool, trace: bool = False) -> list[Requirement]:
     """Parse active requirements, limiting deltas to ADDED and MODIFIED sections."""
     result: list[Requirement] = []
     req = None
@@ -190,6 +270,17 @@ def requirements(data: bytes, path: str, *, delta: bool) -> list[Requirement]:
                     req.scenario_headings.append(scenario)
             continue
         if not active:
+            continue
+        if trace and (trace_field := TRACE_FIELD.fullmatch(line.rstrip(' \t'))):
+            key, value = trace_field.groups()
+            if req is None or depth != 3:
+                raise RuleDiagnostic('trace_requirement_section')
+            if key == 'Requirement ID' and not req.requirement_id and re.fullmatch('REQ-' + TRACE_ID, value):
+                req.requirement_id = value
+            elif key == 'Decision ID' and not req.decision_id and re.fullmatch('DEC-' + TRACE_ID, value):
+                req.decision_id = value
+            else:
+                raise RuleDiagnostic('trace_requirement_field', first=req.requirement_id, second=req.decision_id)
             continue
         match = FIELD.fullmatch(line.rstrip(' \t'))
         if not match:
@@ -283,7 +374,7 @@ class Policy:
         raise RuleDiagnostic('rule_evidence', task=task)
 
 
-def task_fields(plan: str) -> Iterator[tuple[str, int, str, str]]:
+def task_fields(plan: str, *, trace: bool = False) -> Iterator[tuple[str, int, str, str]]:
     """Yield top-level rule fields with their task IDs and source line numbers."""
     task = None
     for n, line, setext in section_lines(contract_lines(plan)):
@@ -291,6 +382,11 @@ def task_fields(plan: str) -> Iterator[tuple[str, int, str, str]]:
             task = match[1]
         elif SECTION.match(line) or setext:
             task = None
+        if trace and (declaration := marked_field(line, n, task or '', portable=True)) and declaration[0] == 'Trace':
+            if task is None:
+                raise RuleDiagnostic('trace_task_section')
+            yield task, n, *declaration
+            continue
         match = FIELD.fullmatch(line.rstrip(' \t'))
         if not match and TASK_FIELD_PREFIX.match(line):
             raise RuleDiagnostic('task_rule_indent', task=task or '')
@@ -303,6 +399,8 @@ def task_fields(plan: str) -> Iterator[tuple[str, int, str, str]]:
 def validate(plan: str, boxes: Checkboxes, specs: Mapping[str, bytes],
              load: Callable[[str], bytes], *, spec_prefix: str, baseline_prefix: str | None) -> Policy:
     """Index local and canonical rules, then resolve task obligations or reject the contract."""
+    portable = task_contract_version(plan) == 2
+    rule_opt_in = plan_marker(plan.encode()) if portable else True
     definitions: dict[str, str] = {}
     ownership: dict[str, str] = {}
     required_pairs: set[RuleScenario] = set()
@@ -312,6 +410,9 @@ def validate(plan: str, boxes: Checkboxes, specs: Mapping[str, bytes],
     used_rules: set[str] = set()
     targets: set[tuple[str, str | None]] = set()
     references: list[tuple[Requirement, tuple[str, str]]] = []
+    trace_index: dict[str, str] = {}
+    material_traces: dict[str, str] = {}
+    trace_owners: dict[RuleScenario, set[str]] = {}
 
     def register(req: Requirement, local: bool) -> None:
         if not req.reference:
@@ -328,7 +429,20 @@ def validate(plan: str, boxes: Checkboxes, specs: Mapping[str, bytes],
     # Index local declarations first, so a consumer cannot change the effective
     # rule depending on the order in which spec files are read.
     for path, data in sorted(specs.items()):
-        for req in requirements(data, path, delta=True):
+        if portable:
+            for delta_id, decision_id in historical_deltas(data, path):
+                if delta_id in trace_index:
+                    raise RuleDiagnostic('delta_duplicate', first=delta_id)
+                trace_index[delta_id] = decision_id
+        for req in requirements(data, path, delta=True, trace=portable):
+            if portable:
+                if not req.requirement_id or not req.decision_id or req.requirement_id in trace_index:
+                    raise RuleDiagnostic('trace_requirement_field', first=req.requirement_id, second=req.decision_id)
+                trace_index[req.requirement_id] = req.decision_id
+                if req.rule:
+                    material_traces[req.requirement_id] = req.rule
+                for ac in req.scenarios:
+                    trace_owners.setdefault((req.rule, ac), set()).add(req.requirement_id)
             if not req.rule:
                 continue
             used_rules.add(req.rule)
@@ -339,6 +453,9 @@ def validate(plan: str, boxes: Checkboxes, specs: Mapping[str, bytes],
                 parts = path.removeprefix(spec_prefix).split('/')
                 if len(parts) == 3 and parts[0] == 'specs' and parts[-1] == 'spec.md':
                     replacements[req.rule] = (baseline_prefix + '/'.join(parts), req.heading)
+
+    if used_rules and not rule_opt_in:
+        raise RuleDiagnostic('rule_marker', first=min(used_rules))
 
     for req, (source, anchor) in references:
         if (not exact_path(source) or not source.endswith('.md')
@@ -357,6 +474,10 @@ def validate(plan: str, boxes: Checkboxes, specs: Mapping[str, bytes],
         if not target or target.reference or target.rule != req.rule:
             raise RuleDiagnostic('rule_reference', first=req.rule)
         targets.add((source, anchor))
+        # The active replacement, not its historical definition, owns reused scenario IDs.
+        if portable and replacements.get(req.rule) != (source, target.heading):
+            for ac in target.scenarios:
+                trace_owners.setdefault((req.rule, ac), set()).add(req.requirement_id)
 
     for source, entries in sources.items():
         for entry in entries:
@@ -372,8 +493,18 @@ def validate(plan: str, boxes: Checkboxes, specs: Mapping[str, bytes],
     policy = Policy()
     readiness: dict[str, str] = {}
     covered: set[RuleScenario] = set()
-    for task, _, key, value in task_fields(plan):
-        if key == 'Rule scenario':
+    task_traces: dict[str, set[str]] = {}
+    for task, _, key, value in task_fields(plan, trace=portable):
+        if key == 'Trace':
+            trace = TRACE.fullmatch(value)
+            if not trace:
+                raise RuleDiagnostic('trace_format', task=task)
+            target, decision = trace.groups()
+            declared = task_traces.setdefault(task, set())
+            if trace_index.get(target) != decision or target in declared:
+                raise RuleDiagnostic('trace_link', first=target, second=decision, task=task)
+            declared.add(target)
+        elif key == 'Rule scenario':
             pair = PAIR.fullmatch(value)
             if not pair:
                 raise RuleDiagnostic('scenario_format', task=task)
@@ -389,7 +520,7 @@ def validate(plan: str, boxes: Checkboxes, specs: Mapping[str, bytes],
             if task in readiness or value not in ('ready', 'blocked'):
                 raise RuleDiagnostic('readiness_format', task=task)
             readiness[task] = value
-    if not definitions:
+    if not definitions and rule_opt_in:
         raise RuleDiagnostic('rule_required')
     if missing := sorted(required_pairs - covered):
         raise RuleDiagnostic('scenario_missing', first=missing[0][0], second=missing[0][1])
@@ -404,4 +535,21 @@ def validate(plan: str, boxes: Checkboxes, specs: Mapping[str, bytes],
                 raise RuleDiagnostic('rule_blocked_checked', task=task)
         elif any(definitions[br] != 'approved' for br, _ in policy.links[task]):
             raise RuleDiagnostic('rule_readiness_blocked', task=task)
+    if portable:
+        covered_targets: set[str] = set()
+        for task in sorted(boxes, key=id_key):
+            traced = task_traces.get(task)
+            if not traced:
+                raise RuleDiagnostic('trace_required', task=task)
+            covered_targets.update(traced)
+            linked: set[str] = set()
+            for br, ac in sorted(policy.links.get(task, ())):
+                matches = traced & trace_owners.get((br, ac), set())
+                if not matches:
+                    raise RuleDiagnostic('trace_rule_mismatch', first=br, second=ac, task=task)
+                linked.update(matches)
+            if missing := sorted((traced - linked) & material_traces.keys()):
+                raise RuleDiagnostic('trace_rule_required', first=material_traces[missing[0]], second=missing[0], task=task)
+        if orphaned := sorted(trace_index.keys() - covered_targets):
+            raise RuleDiagnostic('trace_target_orphaned', first=orphaned[0], second=trace_index[orphaned[0]])
     return policy

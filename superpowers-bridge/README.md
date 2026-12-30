@@ -2,10 +2,56 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md)
 
+## Standalone bundle
+
+This directory is a complete OpenSpec schema bundle. No portable `bin/bridge`,
+host adapter, repository checkout or skill manager is needed to install and
+validate it. This source is a local candidate, not evidence of compatibility,
+external adoption or a qualified adapter. Superpowers is separate: schema
+validation does not install, load or invoke skills.
+
+1. On an authorized consumer use an approved OpenSpec version and existing
+   manager. See the [pinned upstream README](https://github.com/Fission-AI/OpenSpec/blob/288182470c89874d098609396b98ce129ff4d4ab/README.md)
+   and [OpenSpec installation](https://openspec.dev/docs/installation). Use
+   `openspec init` only for a new project approved for setup; on an existing
+   project inspect defaults and active changes first.
+2. Before an approved change, identify affected settings and any same-name
+   bundle; copy them for backup only with specific prior approval. Copy the
+   entire approved `superpowers-bridge/` directory to
+   `<project>/openspec/schemas/superpowers-bridge/` or the approved OpenSpec user
+   schema directory. On Linux with OpenSpec 2.4.2, the user bundle target is
+   `${XDG_DATA_HOME:-$HOME/.local/share}/openspec/schemas/superpowers-bridge/`.
+   This is not the skill registry directory below. Do not merge trees or
+   overwrite a live installation by default.
+3. To opt in by default, set `schema: superpowers-bridge` in the project's
+   `openspec/config.yaml`, preserving other settings. Explicit selection wins
+   over change metadata, then project default, then engine default. For the
+   selected name, project shadows user; the built-in package is the fallback.
+4. In the intended consumer run `openspec --version`, `openspec schema which
+   superpowers-bridge --json` and `openspec schema validate superpowers-bridge --json`.
+   Compare the name and bundle directory in both results. For an existing change,
+   compare `schemaName` and `changeRoot` in `openspec status --change <id> --json`,
+   not `planningHome.defaultSchema`. Record `VERSION` (bundle release),
+   `schema.yaml` version and `source-versions.json` (review pins) separately from
+   the installed executable. Native discovery can populate caches; collect in an
+   approved context or disposable equivalent, not as an implicit diagnostic action.
+5. For an upgrade record known-good versions, selection and the bundle tree identity;
+   test the reviewed replacement separately before switching. `openspec update`
+   refreshes generated skills, not the executable; preview with `--dry-run --json`
+   when supported and do not force changes. Obtain specific prior approval to
+   roll back the bundle, pins and settings; after restoring, repeat native
+   resolution and validation. To remove with specific prior approval,
+   check which changes still select this schema, restore the prior default or
+   remove just the adopted setting, and withdraw only the authorized copy.
+   Recheck which schema now wins, including lower-priority copies. Keep change
+   artifacts, history and unrelated configuration; do not migrate active changes
+   or remove other components implicitly.
+
 ## Skill contract (2.2)
 
-For new plans keep `Bridge task contract: 1` and `Bridge skill contract: 1`
-above the first task. Use exactly three declarations per literal task ID:
+For new plans keep `Bridge task contract: 2` in both `tasks.md` and `plan.md`,
+and `Bridge skill contract: 1` in `plan.md`, above the first checkbox or task.
+Use exactly three declarations per literal task ID:
 
 ```text
 ## Task 1.2: Design
@@ -23,13 +69,34 @@ are always checked by both the guard and the DAG parser.
 
 Provision `~/.config/openspec/bridge-skills.tsv` on each destination independently
 from a trusted revision, never from project input. Each unique row is three
-tab-separated fields: `global:<directory below ~/.agents/skills>`, lowercase
+tab-separated fields: `global:<directory below the selected skills directory>`, lowercase
 SHA-256 of that revision's `SKILL.md`, and comma-separated allowed roles
 (`executor,reviewer,qa`) or `disabled`. Review and refresh pins when updating
 the library. Bare names, other origins, links and stale bytes are not accepted.
 Validation checks availability of the pinned document for that role here, not
 runtime discovery, tool permissions, dependencies or observed use. It never
 installs or runs a skill. Recheck on the destination before execution.
+
+The checkout candidate extends the 2.2 standalone reader with an optional
+operator-controlled `~/.config/openspec/bridge-library-root`. If absent, the
+reader retains `~/.agents/skills`. If present, the file must be a direct,
+regular file owned by the current user, not group- or world-writable, and at
+most 4096 bytes. Its only content is one ASCII HOME-relative checkout path
+(optionally ending in LF): slash-separated components containing only letters,
+digits, `.`, `_` or `-`, excluding `.` and `..` and `.agents.remove`. The
+reader looks under that checkout's `skills/`; indirect components, invalid or
+unavailable mappings fail without falling back. Project settings do not choose
+the root. This selection grants no trust: the same independent TSV pins and
+role restrictions still apply. The standalone reader checks document bytes,
+not the portable registry's helper manifest.
+
+The separate catalog installer can opt into the same checkout with
+`--root <relative>`; its checkout must match and its local Git hooks must be
+in place. Its default is unchanged, and conflicting existing files must be
+rejected rather than overwritten. These are separate controls, not an
+installation or switch instruction. This source extension does not modify the
+active bundle, catalog, policy or service; replacement requires independently
+proven prerequisites and separate authorization.
 
 This bundle connects [OpenSpec](https://github.com/Fission-AI/OpenSpec)
 artifacts with [Superpowers](https://github.com/obra/superpowers) planning and
@@ -43,17 +110,18 @@ neither establishes end-to-end compatibility or live agent execution.
 From an authorized workspace, select an explicit Git repository root, ancestor
 base, and existing change directory. No remote is required. Paths are arguments,
 not shell fragments; quote them. Replace `<bundle>` with this bundle's path.
-For a 2.1 change, require coverage on every command:
+For a new plan use both strict flags on every command:
 
 ```sh
-python3 -B '<bundle>/scripts/bridge_guard.py' preflight --repo '<repo>' --base '<base>' --change '<change>' --require-coverage
-python3 -B '<bundle>/scripts/bridge_guard.py' candidate --repo '<repo>' --base '<base>' --change '<change>' --require-coverage
-python3 -B '<bundle>/scripts/bridge_guard.py' verify --repo '<repo>' --base '<base>' --change '<change>' --require-coverage
+python3 -B '<bundle>/scripts/bridge_guard.py' preflight --repo '<repo>' --base '<base>' --change '<change>' --require-skills --require-coverage
+python3 -B '<bundle>/scripts/bridge_guard.py' candidate --repo '<repo>' --base '<base>' --change '<change>' --require-skills --require-coverage
+python3 -B '<bundle>/scripts/bridge_guard.py' verify --repo '<repo>' --base '<base>' --change '<change>' --require-skills --require-coverage
 ```
 
-Legacy callers not requesting 2.1 omit `--require-coverage` and retain historical
-semantics; a marked receipt alone does not establish coverage. Do not infer 2.1
-qualification from successful legacy or marked checks lacking coverage.
+Historical plans retain their resolved markers and applicable flags: require
+coverage for the historical 2.1 coverage route and skills for 2.2 when applicable.
+A marked receipt alone does not establish coverage. Do not migrate automatically,
+strip required markers or flags, or retry a failed new contract as legacy.
 
 Preflight requires nonempty brainstorm, proposal, design, tasks, plan and at least
 one nested `specs/**/spec.md`. Missing files STOP: do not reconstruct from conversation.
@@ -70,9 +138,9 @@ actually evidenced. Under `## Overall Decision`, use only `- [x] PASS` after
 all mandatory work and gaps are resolved. Other states are not PASS. Obtain and
 record a favorable independent review of this exact candidate and the actual
 evidence, then run verify. Write an evidence-based retrospective and
-repeat verify with the same repository, base, change and arguments; for 2.1 both
-runs use `--require-coverage` and require complete scoped coverage. Require the
-same candidate and verdict on both runs; stop on failure or drift. If the 2.1
+repeat verify with the same repository, base, change and arguments; use both
+flags for new work and require complete scoped coverage on both runs. Require the
+same candidate and verdict on both runs; stop on failure or drift. If the
 inventory covers the retrospective, plan its exclusion and disposition before
 candidate freeze, using the conditions below. Before preflight create
 `candidate-manifest.json` in the change, for
@@ -83,11 +151,11 @@ candidate and verify require present files to exist and absent paths not to exis
 Existing parent components cannot be symlinks. The preflight digest is provisional.
 Do not list reports or files within the change. The owner and reviewer must
 check manifest completeness. On the historical route, omitted files and future
-additions are not detected; 2.1 reconciles the declared authorized scope and
+additions are not detected; coverage-aware checks reconcile the authorized scope and
 fails on known omissions or uncertainty, not on unspecified out-of-scope files.
 Base, HEAD, manifest, named files and required planning/specs are bound. Symlink
 components and unsupported file types are rejected. Post-verification reports
-are excluded. When the 2.1 inventory covers the retrospective by file or directory,
+are excluded. When the inventory covers the retrospective by file or directory,
 creating it after the candidate preserves identity only when it is a regular file at
 this change's exact retrospective path, explicitly excluded with a disposition
 `before: absent` and `mode: null`, absent from the index including intent-to-add,
@@ -193,7 +261,8 @@ it. `tasks.md` stays the canonical checklist. Keep its stable IDs and proven
 progress; give newly split work new IDs, update affected references in both
 artifacts, and revalidate. No per-task files or separate tracker are needed.
 
-New plans must keep one literal `Bridge task contract: 1` line. Under each
+New plans and task indices each keep one visible, unindented
+`Bridge task contract: 2` line, before the first task or checkbox. Under each
 `## Task X.Y` or `## Task X.Y: Title`, fill these top-level fields as in the
 template:
 
@@ -211,6 +280,15 @@ template:
   paths, traversal, or globs. `Exclusions` limits this task's writes. Resource and
   output IDs start with an ASCII letter or digit and may also contain `_ . : -`.
   Each path or identifier is limited to 1,024 characters.
+- `Trace: REQ-id => DEC-id` covers each active requirement the task implements;
+  `Trace: DELTA-id => DEC-id` covers each removal or rename. Use the
+  [spec template](templates/spec.md) for stable IDs, including nonmaterial
+  requirements. Every active requirement and native removal or rename needs a
+  task trace. A pure removal or rename does not invent an active requirement.
+- `Profiles` lists exactly three keys in executor, reviewer, QA order;
+  preferences do not identify actual models. Declare `Check` as one or more
+  unique literal test targets and `Semantic review: independent`. The reviewer
+  compares decisions, task outcomes and contrasts, not just structural IDs.
 
 Fenced examples and HTML comments do not count. In marked artifacts, HTML
 comments and inline code must open and close on the same line, and raw HTML
@@ -227,29 +305,32 @@ checkboxes are rejected. Documentation list items such as `- [Design](design.md)
 Define `notes` as a Markdown link reference; the checker does not resolve link
 destinations. The checker also rejects blank prompts, placeholders such as `TBD`,
 and conflicting declarations.
-Before handing off a new 2.1 plan and after refining it, run:
+Before handing off a new plan and after refining it, run the Bridge planning
+check. For managed changes also run `openspec validate <change-id> --strict`;
+native delta validation and Bridge structural validation do not substitute for each other.
 
 ```sh
-python3 -B '<bundle>/scripts/bridge_guard.py' planning --change '<change-dir>' --require-coverage
+python3 -B '<bundle>/scripts/bridge_guard.py' planning --change '<change-dir>' --require-skills --require-coverage
 ```
 
-Without rule opt-in, `planning` reads the task contract in `plan.md` and
-`tasks.md`. Rule planning also reads the delta specs. No candidate manifest is
+Without rule opt-in, contract 2 still checks requirement and delta traces in the
+specs as well as the plan and tasks. No candidate manifest is
 needed. When a spec uses `Rule reference`, or coverage names a guard-bound
 canonical input outside its inventory, provide the containing Git root:
 
 ```sh
-python3 -B '<bundle>/scripts/bridge_guard.py' planning --repo '<repo>' --change '<change-dir>' --require-coverage
+python3 -B '<bundle>/scripts/bridge_guard.py' planning --repo '<repo>' --change '<change-dir>' --require-skills --require-coverage
 ```
 
 For an existing marked pre-2.1 plan not requesting coverage, omit
 `--require-coverage`; do not migrate it implicitly or treat a missing or invalid
 required declaration as a legacy fallback. For `project --phase planning`,
-use the same `--repo` and `--require-coverage` selections as the successful
+use the same `--repo` and applicable flags as the successful
 planning receipt, along with its current snapshot and confirmed holds.
 
 The resolved bundle's `scripts/bridge_guard.py --help` defines the CLI.
-`planning` requires `Bridge task contract: 1` in every plan it validates.
+`planning` requires a supported marked task contract; historical contract 1 and
+unmarked legacy are distinct from the new contract 2.
 Add `Bridge rule contract: 1` only when the change involves material rules.
 Unknown or duplicate
 markers fail wherever the contract is read. `preflight`, `candidate`, and
@@ -342,14 +423,14 @@ ID, owner and exclusive test/fixture write paths are different facts; mandatory
 read-only inputs do not become writes. Characterization never substitutes for a
 behavioral RED/GREEN or linked rule proof.
 
-Run the matching guard phase first, adding `--require-coverage` for 2.1; Apply
-uses `preflight --repo <repo> --base <base> --change <change> --require-coverage`.
+Run the matching guard phase first with both flags for new plans; Apply uses
+`preflight --repo <repo> --base <base> --change <change> --require-skills --require-coverage`.
 After successful marked `planning` or `preflight`, take that receipt's snapshot ID.
 The decision owner must reconcile holds for that exact change, phase and snapshot.
 Then use the resolved bundle (substitute real paths and IDs):
 
 ```sh
-python3 -B '<bundle>/scripts/bridge_guard.py' project --phase preflight --repo '<repo>' --base '<base>' --change '<change-dir>' --require-coverage --snapshot '<snapshot-id>' --holds-for '<snapshot-id>' --hold '<task-id>' --format ascii
+python3 -B '<bundle>/scripts/bridge_guard.py' project --phase preflight --repo '<repo>' --base '<base>' --change '<change-dir>' --require-skills --require-coverage --snapshot '<snapshot-id>' --holds-for '<snapshot-id>' --hold '<task-id>' --format ascii
 ```
 
 Omit `--hold` only when the owner has confirmed the set empty. Missing, unresolved,

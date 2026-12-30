@@ -42,10 +42,16 @@ MAX_ARTIFACT_BYTES = 4 * 1024 * 1024
 NOTE = ("[x] is not acceptance; [~] does not prove execution or satisfy dependencies. "
         "Readiness does not imply authorization or safe parallelism.")
 CONTRACT_MARKER = "Bridge task contract: 1"
+PORTABLE_MARKER = "Bridge task contract: 2"
+RULE_CONTRACT_MARKER = "Bridge rule contract: 1"
 MARKER_PREFIX = re.compile(r"^ {0,3}Bridge[ \t]+task[ \t]+contract[ \t]*:", re.I | re.ASCII)
+RULE_CONTRACT_PREFIX = re.compile(r"^ {0,3}Bridge[ \t]+rule[ \t]+contract[ \t]*:", re.I | re.ASCII)
 PROSE_FIELDS = ("Outcome", "Owner/resolver", "Inputs", "Acceptance", "Stop", "Resume")
 LIST_FIELDS = ("Write paths", "Exclusions", "Shared resources")
 CONTRACT_FIELDS = frozenset((*PROSE_FIELDS, *LIST_FIELDS, "Needs", "Produces", "Depends on", "Test evidence"))
+PORTABLE_FIELDS = frozenset(("Trace", "Profiles", "Check", "Semantic review"))
+TRACE_ID = r"[A-Za-z0-9][A-Za-z0-9_-]{0,95}"
+TRACE = re.compile(rf"((?:REQ|DELTA)-{TRACE_ID}) => (DEC-{TRACE_ID})")
 FIELD_PREFIX = re.compile(rf"^([ \t]*)({LIST_ITEM})[ \t]+")
 TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]*")
 PATH_PART = re.compile(r"[A-Za-z0-9_.@+-]+")
@@ -137,6 +143,11 @@ def format_task_diagnostic(kind: str, task: str, field_name: str, line: int, rel
     """Render only recognized reasons, field names and bounded locations."""
     reasons = {
         'marker': 'unknown, malformed or duplicate bridge task contract marker',
+        'index_marker': 'expected matching visible bridge task contract markers in plan.md and tasks.md',
+        'late_marker': 'the v2 bridge task contract marker must appear before the first task',
+        'late_index_marker': 'the v2 bridge task contract marker must appear before the first checkbox',
+        'rule_marker': 'when declared, put one visible Bridge rule contract: 1 before the first task',
+        'skill_marker': 'Bridge skill contract: 1 required for task contract 2',
         'checkbox': 'expected a top-level checkbox with a task ID and description',
         'required_field': 'expected one nonempty field declaration',
         'invalid_claim': 'invalid field; expected unique exact entries or none',
@@ -149,9 +160,13 @@ def format_task_diagnostic(kind: str, task: str, field_name: str, line: int, rel
         'needs_dependencies': 'Needs must name exactly the IDs in Depends on (or none for a root)',
         'field_indent': "field requires an unindented '-' list item",
         'needs_mismatch': 'Needs output does not match dependency Produces',
+        'invalid_trace': 'expected unique REQ-id or DELTA-id => DEC-id links in',
+        'invalid_profiles': 'expected ordered executor, reviewer and QA keys in',
+        'invalid_check': 'expected unique literal test targets in',
+        'semantic_review': 'expected independent for',
     }
     message = reasons.get(kind, 'invalid task contract')
-    if field_name in CONTRACT_FIELDS:
+    if field_name in CONTRACT_FIELDS or field_name in PORTABLE_FIELDS:
         message += f' {field_name}'
     if kind == 'needs_mismatch' and re.fullmatch(r'[0-9]{1,12}\.[0-9]{1,12}', related):
         message += f' task {related}'
@@ -159,6 +174,8 @@ def format_task_diagnostic(kind: str, task: str, field_name: str, line: int, rel
         message = f'task {task}: {message}'
     if kind == 'checkbox' and 1 <= line <= MAX_ARTIFACT_BYTES:
         return f'tasks.md:{line}: {message}'
+    if kind in ('index_marker', 'late_index_marker'):
+        return f'tasks.md: {message}'
     if kind == 'field_indent' and 1 <= line <= MAX_ARTIFACT_BYTES:
         return f'plan.md:{line}: {message}'
     return f'plan.md: {message}'
@@ -298,14 +315,55 @@ def content_lines(text: str, *, contract: bool = False, strict: bool = False,
         raise MarkupError(artifact, 0, 'fence_unclosed')
 
 
+def task_markers(text: str, *, index: bool = False) -> tuple[list[str], bool]:
+    """Find visible task markers and whether v2 occurs after a task entry."""
+    markers: list[str] = []
+    seen_entry, late = False, False
+    for _, line in content_lines(text, contract=True):
+        if MARKER_PREFIX.match(line):
+            markers.append(line)
+            late |= seen_entry and line == PORTABLE_MARKER
+        elif index:
+            if (prefix := CHECKBOX_CANDIDATE.match(line)) and not TASK_DOC_LINK.match(line, prefix.end() - 1):
+                seen_entry = True
+        elif PLAN_TASK.fullmatch(line):
+            seen_entry = True
+    return markers, late
+
+
+def task_contract_version(text: str) -> Literal[1, 2] | None:
+    """Select an exact visible contract; keep the historical v1 whitespace rules."""
+    markers, late = task_markers(text)
+    if not markers:
+        return None
+    if markers == [PORTABLE_MARKER]:
+        if late:
+            raise TaskDiagnostic('late_marker')
+        return 2
+    if len(markers) == 1 and markers[0].strip(" \t") == CONTRACT_MARKER:
+        return 1
+    raise TaskDiagnostic('marker')
+
+
+def validate_index_marker(text: str, *, portable: bool) -> None:
+    """Match a v2 plan to its index without changing historical index prose."""
+    markers, late = task_markers(text, index=True)
+    if portable:
+        invalid = markers != [PORTABLE_MARKER]
+        if late and not invalid:
+            raise TaskDiagnostic('late_index_marker')
+    else:
+        invalid = any(line.strip(" \t") == PORTABLE_MARKER for line in markers)
+    if invalid:
+        raise TaskDiagnostic('index_marker')
+
+
 def marked_contract(text: str) -> bool:
-    """Recognize one exact visible task marker or raise ContractError on ambiguity."""
-    markers = [line for _, line in content_lines(text, contract=True) if MARKER_PREFIX.match(line)]
-    if len(markers) > 1 or (markers and markers[0].strip(" \t") != CONTRACT_MARKER):
-        raise TaskDiagnostic('marker')
-    if not markers and any(SKILL_PREFIX.match(line) for _, line in content_lines(text, contract=True)):
+    """Recognize a supported task marker without importing other bundle scripts."""
+    version = task_contract_version(text)
+    if version is None and any(SKILL_PREFIX.match(line) for _, line in content_lines(text, contract=True)):
         raise ContractError('skill declarations require a task contract')
-    return bool(markers)
+    return version is not None
 
 
 def contract_lines(text: str, artifact: str = "plan.md") -> Iterator[tuple[int, str]]:
@@ -323,14 +381,14 @@ def pending_checkbox(line: str) -> bool:
     return mark == "~" or (not mark and " " in state[1])
 
 
-def marked_field(line: str, number: int, task_id: str) -> tuple[str, str] | None:
+def marked_field(line: str, number: int, task_id: str, *, portable: bool = False) -> tuple[str, str] | None:
     """Read a recognized microcontract field, rejecting incorrect bullet placement."""
     prefix = FIELD_PREFIX.match(line)
     if not prefix:
         return None
     name, colon, value = line[prefix.end():].partition(":")
     name = " ".join(name.split())
-    if not colon or name not in CONTRACT_FIELDS:
+    if not colon or not (name in CONTRACT_FIELDS or portable and name in PORTABLE_FIELDS):
         return None
     if prefix[1] or prefix[2] != "-":
         raise TaskDiagnostic('field_indent', task_id, name, number)
@@ -341,13 +399,15 @@ SKILL_PREFIX = re.compile(r'^\s*(?:Bridge\s+skill\s+contract\b|[-*+]\s+Skills\s+
 SKILL_FIELD = re.compile(r'- Skills (executor|reviewer|qa): (.+)')
 
 
-def read_plan(text: str, *, marked: bool = False, require_skills: bool = False) -> TaskPlan:
+def read_plan(text: str, *, marked: bool = False, require_skills: bool = False,
+              portable: bool = False) -> TaskPlan:
     """Parse tasks by ID, using strict microcontracts only for marked plans."""
     tasks: TaskPlan = {}
     current = None
     previous_number, previous_paragraph = 0, False
     source = contract_lines(text) if marked else content_lines(text)
     skill_marker = False
+    rule_marker = False
     for number, line in source:
         underline = SETEXT_UNDERLINE.fullmatch(line)
         setext_heading = underline and previous_paragraph and number == previous_number + 1
@@ -355,10 +415,17 @@ def read_plan(text: str, *, marked: bool = False, require_skills: bool = False) 
         previous_paragraph = (bool(line.strip(" \t")) and not underline
                               and not line.startswith(("    ", "\t"))
                               and not NON_PARAGRAPH.match(line))
+        if portable and RULE_CONTRACT_PREFIX.match(line):
+            if line != RULE_CONTRACT_MARKER or tasks or rule_marker:
+                raise TaskDiagnostic('rule_marker')
+            rule_marker = True
+            continue
         if marked and SKILL_PREFIX.match(line):
             if line == 'Bridge skill contract: 1' and not tasks and not skill_marker:
                 skill_marker = True
                 continue
+            if portable and not skill_marker:
+                raise TaskDiagnostic('skill_marker')
             entry = SKILL_FIELD.fullmatch(line)
             if not entry or not skill_marker or current is None or entry[1] in tasks[current].skills:
                 raise ContractError(f'plan.md:{number}: misplaced, invalid or duplicate skill declaration')
@@ -374,7 +441,7 @@ def read_plan(text: str, *, marked: bool = False, require_skills: bool = False) 
             current = None
         elif current is not None:
             if marked:
-                field_decl = marked_field(line, number, current)
+                field_decl = marked_field(line, number, current, portable=portable)
             else:
                 field_decl = (("Depends on", line[len(DEPENDS_ON):].strip(" \t"))
                               if line.startswith(DEPENDS_ON) else None)
@@ -395,7 +462,9 @@ def read_plan(text: str, *, marked: bool = False, require_skills: bool = False) 
             if len(set(parents)) != len(parents):
                 raise GraphDiagnostic('duplicate_dependency', [current], 'plan.md', number)
             task.parents = tuple(sorted(parents, key=id_key))
-    if require_skills and not skill_marker:
+    if (require_skills or portable) and not skill_marker:
+        if portable:
+            raise TaskDiagnostic('skill_marker')
         raise ContractError('Bridge skill contract: 1 required')
     if skill_marker:
         from skill_contract import validate
@@ -449,7 +518,7 @@ def path_prefixes(path: str) -> Iterator[str]:
     return (path[:match.start()] for match in re.finditer("/", path))
 
 
-def validate_task(task_id: str, task: PlannedTask) -> None:
+def validate_task(task_id: str, task: PlannedTask, *, portable: bool = False) -> None:
     """Validate one marked microcontract and populate its claims and exact dependencies."""
     def invalid(kind: str, field_name: str = '') -> NoReturn:
         raise TaskDiagnostic(kind, task_id, field_name)
@@ -473,6 +542,24 @@ def validate_task(task_id: str, task: PlannedTask) -> None:
         value = required(name)
         if not (name == "Inputs" and value == "none") and not prose(value):
             invalid('concrete_field', name)
+    if portable:
+        targets: set[str] = set()
+        traces = task.fields.get("Trace", ())
+        if not traces:
+            invalid('required_field', 'Trace')
+        for value in traces:
+            match = TRACE.fullmatch(value)
+            if not match or match[1] in targets:
+                invalid('invalid_trace', 'Trace')
+            targets.add(match[1])
+        profiles = required("Profiles").split(", ")
+        if len(profiles) != 3 or not all(token(key) for key in profiles):
+            invalid('invalid_profiles', 'Profiles')
+        checks = required("Check").split(", ")
+        if len(set(checks)) != len(checks) or not all(exact_path(path) and prose(path) for path in checks):
+            invalid('invalid_check', 'Check')
+        if required("Semantic review") != "independent":
+            invalid('semantic_review', 'Semantic review')
     task.output = required("Produces")
     if not token(task.output):
         invalid('output_identifier')
@@ -503,11 +590,14 @@ def validate_task(task_id: str, task: PlannedTask) -> None:
 def read_contract(plan_text: str, tasks_text: str, *, require_skills: bool = False) -> tuple[TaskPlan, Checkboxes, Graph]:
     """Validate marked content and return the same graph model used by the DAG CLI."""
     try:
-        plan = read_plan(plan_text, marked=True, require_skills=require_skills)
+        version = task_contract_version(plan_text)
+        portable = version == 2
+        validate_index_marker(tasks_text, portable=portable)
+        plan = read_plan(plan_text, marked=True, require_skills=require_skills, portable=portable)
         boxes = read_checkboxes(tasks_text, marked=True)
         graph = derive_graph(plan, boxes)
         for task_id in graph[0]:
-            validate_task(task_id, plan[task_id])
+            validate_task(task_id, plan[task_id], portable=portable)
         for task_id in graph[0]:
             for parent, output in plan[task_id].needs.items():
                 if output != plan[parent].output:
@@ -779,9 +869,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         try:
             plan_text = read_artifact(change_fd, "plan.md")
             marked = marked_contract(plan_text)
-            if not marked:
-                plan = read_plan(plan_text)
             tasks_text = read_artifact(change_fd, "tasks.md")
+            if not marked:
+                validate_index_marker(tasks_text, portable=False)
+                plan = read_plan(plan_text)
         finally:
             os.close(change_fd)
         if marked:

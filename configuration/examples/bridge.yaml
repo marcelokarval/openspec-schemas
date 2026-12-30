@@ -1,0 +1,31 @@
+# Illustrative user layer (D2). Locators are logical names, not paths.
+version: 1
+bridge:
+  schema: superpowers-bridge
+  language: pt-BR
+  artifacts:
+    mode: openspec-managed
+    standalone: {allowed: true, require_explicit_selection: true}
+    import: {allowed: true, require_revalidation: true}
+    duplication: {allow_parallel_editable_sources: false}
+workflow: {classification: native, planning: adaptive, planning_review: independent}
+skills:
+  sources: [{id: global, location: user.skills_repository, catalog: user.skills_catalog, trust: pinned}]
+  discovery: {strategy: hybrid, languages: [pt-BR, en]}
+  selection: {allow_none: true, require_rationale: true, allow_emergent_discovery: true}
+  context: {preload: essential, resolve_on_demand: true}
+models:
+  profiles:
+    discovery: {preferred: "terra#high"}
+    planning: {preferred: "sol#high"}
+    implementation: {preferred: "sol#medium"}
+    review: {preferred: "sol#high", independent: true}
+    challenge: {preferred: "astra#medium", trigger: material_uncertainty}
+    qa: {preferred: "terra#high"}
+gates: {structural_validation: required, semantic_validation: required, candidate_integrity: required}
+harnesses:
+  omo: {adapter: senpi, capabilities: discover, enforcement: qualified}
+  opencode: {adapter: opencode, capabilities: discover, enforcement: qualified}
+  codex: {adapter: codex, capabilities: discover, enforcement: qualified}
+evidence: {observe_model: when_available, bind_candidate: true, prohibit_self_attestation_only: true}
+updates: {channel: stable, check: weekly, promotion: reviewed}

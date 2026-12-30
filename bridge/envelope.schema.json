@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Portable Bridge request and result envelope v1",
+  "description": "Read-only queries. A successful query or role packet never authorizes execution. The transport also rejects duplicate JSON keys and requires the integer token 1 for version.",
+  "oneOf": [{"$ref": "#/$defs/request"}, {"$ref": "#/$defs/result"}],
+  "$defs": {
+    "operation": {
+      "enum": ["doctor", "classify", "inspect", "plan", "validate", "resolve", "project", "preflight", "candidate", "verify", "audit"]
+    },
+    "role": {"enum": ["executor", "reviewer", "qa"]},
+    "task": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+$(?![\\s\\S])"},
+    "identifier": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$(?![\\s\\S])"},
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "operation", "change", "scope", "snapshot"],
+      "properties": {
+        "version": {"const": 1},
+        "operation": {"$ref": "#/$defs/operation"},
+        "change": {"anyOf": [{"$ref": "#/$defs/identifier"}, {"type": "null"}]},
+        "scope": {"$ref": "#/$defs/identifier", "description": "Logical scope, not a directory or authority."},
+        "snapshot": {"anyOf": [{"$ref": "#/$defs/identifier"}, {"type": "null"}]},
+        "task": {"anyOf": [{"$ref": "#/$defs/task"}, {"type": "null"}]},
+        "role": {"anyOf": [{"$ref": "#/$defs/role"}, {"type": "null"}]},
+        "inputs": {"type": "object", "description": "Untrusted operation data; not handler or authority configuration."}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"operation": {"not": {"const": "doctor"}}}},
+          "then": {"properties": {"change": {"$ref": "#/$defs/identifier"}}}
+        },
+        {
+          "if": {"properties": {"operation": {"const": "project"}}},
+          "then": {
+            "required": ["task", "role"],
+            "properties": {
+              "task": {"$ref": "#/$defs/task"},
+              "role": {"$ref": "#/$defs/role"},
+              "snapshot": {"$ref": "#/$defs/identifier"}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"operation": {"const": "classify"}}},
+          "then": {
+            "required": ["inputs"],
+            "properties": {
+              "inputs": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["kind"],
+                "properties": {"kind": {"enum": ["question", "diagnosis", "editorial", "change"]}}
+              }
+            }
+          }
+        }
+      ]
+    },
+    "reason": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "field", "message"],
+      "properties": {
+        "code": {
+          "enum": ["missing_input", "invalid_input", "invalid_json", "unknown_field", "unsupported_version",
+                   "unsupported_operation", "operation_unavailable", "stale_snapshot", "budget_exceeded",
+                   "policy_blocked", "invalid_result", "handler_failed"]
+        },
+        "field": {"type": "string", "minLength": 1},
+        "message": {"type": "string", "minLength": 1}
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "operation", "change", "scope", "snapshot", "task", "role",
+                   "decision", "reasons", "provenance", "execution_authorized", "data", "packet"],
+      "properties": {
+        "version": {"const": 1},
+        "operation": {"anyOf": [{"$ref": "#/$defs/operation"}, {"type": "null"}]},
+        "change": {"anyOf": [{"$ref": "#/$defs/identifier"}, {"type": "null"}]},
+        "scope": {"anyOf": [{"$ref": "#/$defs/identifier"}, {"type": "null"}]},
+        "snapshot": {"anyOf": [{"$ref": "#/$defs/identifier"}, {"type": "null"}]},
+        "task": {"anyOf": [{"$ref": "#/$defs/task"}, {"type": "null"}]},
+        "role": {"anyOf": [{"$ref": "#/$defs/role"}, {"type": "null"}]},
+        "decision": {"enum": ["ok", "error", "unavailable"]},
+        "reasons": {"type": "array", "items": {"$ref": "#/$defs/reason"}},
+        "provenance": {"$ref": "#/$defs/identifier", "description": "Handler or interface origin; not proof of qualification."},
+        "execution_authorized": {"const": false},
+        "data": {"type": ["object", "null"]},
+        "packet": {"type": ["object", "null"]}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"decision": {"const": "ok"}}},
+          "then": {
+            "properties": {
+              "operation": {"$ref": "#/$defs/operation"},
+              "reasons": {"maxItems": 0},
+              "data": {"type": "object"}
+            },
+            "if": {"properties": {"operation": {"const": "project"}}},
+            "then": {"properties": {"packet": {"type": "object", "minProperties": 1}}},
+            "else": {"properties": {"packet": {"type": "null"}}}
+          },
+          "else": {
+            "properties": {
+              "reasons": {"minItems": 1},
+              "provenance": {"const": "bridge.interface"},
+              "data": {"type": "null"},
+              "packet": {"type": "null"}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"decision": {"const": "unavailable"}}},
+          "then": {
+            "properties": {
+              "operation": {"$ref": "#/$defs/operation"},
+              "reasons": {"items": {"properties": {"code": {"const": "operation_unavailable"}}}}
+            }
+          },
+          "else": {
+            "properties": {"reasons": {"items": {"properties": {"code": {"not": {"const": "operation_unavailable"}}}}}}
+          }
+        },
+        {
+          "if": {"properties": {"operation": {"const": null}}},
+          "then": {
+            "properties": {
+              "change": {"type": "null"}, "scope": {"type": "null"}, "snapshot": {"type": "null"},
+              "task": {"type": "null"}, "role": {"type": "null"}
+            }
+          },
+          "else": {"properties": {"scope": {"$ref": "#/$defs/identifier"}}}
+        },
+        {
+          "if": {"properties": {"operation": {"allOf": [{"$ref": "#/$defs/operation"}, {"not": {"const": "doctor"}}]}}},
+          "then": {"properties": {"change": {"$ref": "#/$defs/identifier"}}}
+        },
+        {
+          "if": {"properties": {"operation": {"const": "project"}}},
+          "then": {
+            "properties": {
+              "task": {"$ref": "#/$defs/task"},
+              "role": {"$ref": "#/$defs/role"},
+              "snapshot": {"$ref": "#/$defs/identifier"}
+            }
+          }
+        }
+      ]
+    }
+  }
+}

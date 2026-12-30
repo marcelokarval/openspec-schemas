@@ -1,0 +1,29 @@
+#!/usr/bin/python3 -ISB
+"""Run the portable Bridge with only distribution-owned handler bindings."""
+
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from bridge.cli import Outcome, Request, main, unavailable_operation
+
+
+def _doctor(request: Request) -> Outcome:
+    try:
+        from bridge.doctor import handle_doctor
+    except ImportError as exc:
+        raise unavailable_operation() from exc
+    return handle_doctor(request)
+
+
+def _project(request: Request) -> Outcome:
+    try:
+        from bridge.projection import handle_project
+    except ImportError as exc:
+        raise unavailable_operation() from exc
+    return handle_project(request)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(handlers={"doctor": _doctor, "project": _project}))

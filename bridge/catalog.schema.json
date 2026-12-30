@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Portable Bridge external catalog provider response v1",
+  "description": "Metadata only; neither a skill body nor an execution or trust grant.",
+  "oneOf": [{"$ref": "#/$defs/lookup"}, {"$ref": "#/$defs/detail"}],
+  "$defs": {
+    "lookup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "kind", "origin", "revision", "entries"],
+      "properties": {
+        "version": {"const": 1},
+        "kind": {"const": "lookup"},
+        "origin": {"$ref": "#/$defs/origin"},
+        "revision": {"$ref": "#/$defs/revision"},
+        "entries": {"type": "array", "maxItems": 256, "items": {"$ref": "#/$defs/summary"}}
+      }
+    },
+    "detail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "kind", "origin", "revision", "entries"],
+      "properties": {
+        "version": {"const": 1},
+        "kind": {"const": "detail"},
+        "origin": {"$ref": "#/$defs/origin"},
+        "revision": {"$ref": "#/$defs/revision"},
+        "entries": {"type": "array", "maxItems": 256, "items": {"$ref": "#/$defs/metadata"}}
+      }
+    },
+    "origin": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
+    "skillId": {
+      "type": "string",
+      "maxLength": 512,
+      "pattern": "^[a-z][a-z0-9-]{0,63}:[A-Za-z0-9_+][A-Za-z0-9_.+-]*(/[A-Za-z0-9_+][A-Za-z0-9_.+-]*)*$"
+    },
+    "revision": {
+      "description": "Observed immutable full Git commit ID; not a skill or resource pin.",
+      "type": "string",
+      "pattern": "^([a-f0-9]{40}|[a-f0-9]{64})$"
+    },
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "resourcePath": {
+      "description": "Source-relative path; no absolute paths, traversal segments or platform aliases.",
+      "type": "string",
+      "maxLength": 512,
+      "pattern": "^(?!\\.{1,2}(/|$))[A-Za-z0-9_.+-]+(/(?!\\.{1,2}(/|$))[A-Za-z0-9_.+-]+)*$"
+    },
+    "status": {"enum": ["active", "disabled", "ineligible"]},
+    "unavailable": {"type": "null", "description": "Not known or not supplied by the provider."},
+    "shortDescription": {"type": "string", "minLength": 1, "maxLength": 320},
+    "longDescription": {"type": "string", "minLength": 1, "maxLength": 4096},
+    "labelList": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {"type": "string", "minLength": 1, "maxLength": 256}
+    },
+    "localized": {
+      "type": "object",
+      "maxProperties": 32,
+      "propertyNames": {"type": "string", "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,5}$"},
+      "additionalProperties": {"$ref": "#/$defs/labelList"}
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "short_description", "status", "aliases", "positive_triggers", "negative_triggers"],
+      "properties": {
+        "id": {"$ref": "#/$defs/skillId"},
+        "short_description": {"$ref": "#/$defs/shortDescription"},
+        "status": {"$ref": "#/$defs/status"},
+        "aliases": {"$ref": "#/$defs/localized"},
+        "positive_triggers": {"$ref": "#/$defs/localized"},
+        "negative_triggers": {"$ref": "#/$defs/localized"}
+      }
+    },
+    "pins": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["skill_sha256", "resources"],
+      "properties": {
+        "skill_sha256": {"$ref": "#/$defs/sha256"},
+        "resources": {
+          "type": "object",
+          "maxProperties": 128,
+          "propertyNames": {"$ref": "#/$defs/resourcePath"},
+          "additionalProperties": {"$ref": "#/$defs/sha256"}
+        }
+      }
+    },
+    "phases": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {"enum": ["discovery", "brainstorm", "architecture", "specification", "planning", "planning-review", "implementation", "review", "qa", "verification"]}
+    },
+    "roles": {"type": "array", "maxItems": 3, "items": {"enum": ["executor", "reviewer", "qa"]}},
+    "dependencies": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/skillId"}},
+    "cost": {"type": "integer", "minimum": 0, "description": "Estimated input tokens, not an observed charge."},
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "pins", "short_description", "long_description", "phases", "roles",
+        "dependencies", "tools", "cost", "status", "quality_evidence", "host_compatibility"
+      ],
+      "properties": {
+        "id": {"$ref": "#/$defs/skillId"},
+        "pins": {"anyOf": [{"$ref": "#/$defs/pins"}, {"$ref": "#/$defs/unavailable"}]},
+        "short_description": {"anyOf": [{"$ref": "#/$defs/shortDescription"}, {"$ref": "#/$defs/unavailable"}]},
+        "long_description": {"anyOf": [{"$ref": "#/$defs/longDescription"}, {"$ref": "#/$defs/unavailable"}]},
+        "phases": {"anyOf": [{"$ref": "#/$defs/phases"}, {"$ref": "#/$defs/unavailable"}]},
+        "roles": {"anyOf": [{"$ref": "#/$defs/roles"}, {"$ref": "#/$defs/unavailable"}]},
+        "dependencies": {"anyOf": [{"$ref": "#/$defs/dependencies"}, {"$ref": "#/$defs/unavailable"}]},
+        "tools": {"anyOf": [{"$ref": "#/$defs/labelList"}, {"$ref": "#/$defs/unavailable"}]},
+        "cost": {"anyOf": [{"$ref": "#/$defs/cost"}, {"$ref": "#/$defs/unavailable"}]},
+        "status": {"anyOf": [{"$ref": "#/$defs/status"}, {"$ref": "#/$defs/unavailable"}]},
+        "quality_evidence": {"anyOf": [{"$ref": "#/$defs/labelList"}, {"$ref": "#/$defs/unavailable"}]},
+        "host_compatibility": {"anyOf": [{"$ref": "#/$defs/labelList"}, {"$ref": "#/$defs/unavailable"}]}
+      }
+    }
+  }
+}

@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:openspec-schemas:portable-bridge:config:v1",
+  "title": "Portable Bridge configuration layer v1",
+  "description": "Versioned preferences and narrowing constraints. The resolver also checks layer authority, e.g. skill sources and locks are user-owned. Configuration does not grant authority or establish native artifact ownership.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "version": {"type": "integer", "const": 1},
+    "bridge": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
+        "language": {"$ref": "#/$defs/language"},
+        "artifacts": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "mode": {"enum": ["openspec-managed", "standalone", "import"]},
+            "standalone": {
+              "type": "object", "additionalProperties": false,
+              "properties": {"allowed": {"type": "boolean"}, "require_explicit_selection": {"const": true}}
+            },
+            "import": {
+              "type": "object", "additionalProperties": false,
+              "properties": {"allowed": {"type": "boolean"}, "require_revalidation": {"const": true}}
+            },
+            "duplication": {
+              "type": "object", "additionalProperties": false,
+              "properties": {"allow_parallel_editable_sources": {"const": false}}
+            }
+          }
+        }
+      }
+    },
+    "workflow": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "classification": {"const": "native"},
+        "planning": {"const": "adaptive"},
+        "planning_review": {"const": "independent"}
+      }
+    },
+    "skills": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "sources": {
+          "description": "Set only by the user layer (or the distributed defaults); only logical user locators are allowed.",
+          "type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/source"}
+        },
+        "discovery": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "strategy": {"const": "hybrid"},
+            "languages": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/language"}}
+          }
+        },
+        "selection": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "allow_none": {"type": "boolean"},
+            "require_rationale": {"const": true},
+            "allow_emergent_discovery": {"type": "boolean"}
+          }
+        },
+        "context": {
+          "type": "object", "additionalProperties": false,
+          "properties": {"preload": {"const": "essential"}, "resolve_on_demand": {"type": "boolean"}}
+        }
+      }
+    },
+    "models": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "profiles": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "discovery": {"$ref": "#/$defs/profile"},
+            "planning": {"$ref": "#/$defs/profile"},
+            "implementation": {"$ref": "#/$defs/profile"},
+            "review": {
+              "type": "object", "additionalProperties": false,
+              "properties": {"preferred": {"$ref": "#/$defs/model"}, "independent": {"const": true}}
+            },
+            "challenge": {
+              "type": "object", "additionalProperties": false,
+              "properties": {"preferred": {"$ref": "#/$defs/model"}, "trigger": {"const": "material_uncertainty"}}
+            },
+            "qa": {"$ref": "#/$defs/profile"}
+          }
+        }
+      }
+    },
+    "gates": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "structural_validation": {"const": "required"},
+        "semantic_validation": {"const": "required"},
+        "candidate_integrity": {"const": "required"}
+      }
+    },
+    "harnesses": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "omo": {"$ref": "#/$defs/harness"},
+        "opencode": {"$ref": "#/$defs/harness"},
+        "codex": {"$ref": "#/$defs/harness"}
+      }
+    },
+    "evidence": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "observe_model": {"enum": ["when_available", "required"]},
+        "bind_candidate": {"const": true},
+        "prohibit_self_attestation_only": {"const": true}
+      }
+    },
+    "updates": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "channel": {"const": "stable"},
+        "check": {"const": "weekly"},
+        "promotion": {"const": "reviewed"}
+      }
+    },
+    "policy": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "allowed_roles": {
+          "type": "array", "uniqueItems": true,
+          "items": {"enum": ["executor", "reviewer", "qa"]}
+        },
+        "allowed_origins": {
+          "description": "The effective allow-list is the intersection of every declaration minus all denies. Absence supplies no new constraint.",
+          "type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/origin"}
+        },
+        "denied_origins": {
+          "description": "Denials accumulate across layers.",
+          "type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/origin"}
+        },
+        "locked_fields": {
+          "description": "User-owned dotted preference or section paths. Later layers must not change these values.",
+          "type": "array", "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){1,5}$"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "language": {"type": "string", "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,5}$"},
+    "model": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}#[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"},
+    "origin": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
+    "locator": {"type": "string", "pattern": "^user\\.[a-z][a-z0-9_]{0,63}$"},
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "location", "catalog", "trust"],
+      "properties": {
+        "id": {"$ref": "#/$defs/origin"},
+        "location": {"$ref": "#/$defs/locator"},
+        "catalog": {"$ref": "#/$defs/locator"},
+        "trust": {"const": "pinned"}
+      }
+    },
+    "profile": {
+      "type": "object", "additionalProperties": false,
+      "properties": {"preferred": {"$ref": "#/$defs/model"}}
+    },
+    "harness": {
+      "description": "Preferences only; the host provides actual adapter identity, capabilities and qualification.",
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "adapter": {"enum": ["senpi", "opencode", "codex"]},
+        "capabilities": {"const": "discover"},
+        "enforcement": {"const": "qualified"}
+      }
+    }
+  }
+}

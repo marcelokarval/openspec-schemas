@@ -17,3 +17,7 @@ npm-debug.log*
 
 # Cross-session handoff briefs (ephemeral, never committed)
 /.handoff/
+
+# Local OmO bookkeeping and original operator receipt
+/.omo/init-deep.json
+/docs/validation/2026-11-26-piloto-regras/promocao.json

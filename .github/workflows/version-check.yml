@@ -2,13 +2,22 @@ name: Weekly upstream version check
 
 on:
   schedule:
-    # Mondays at 14:00 UTC (Tuesday 22:00 Asia/Taipei)
+    # Mondays at 14:00 UTC (Monday 22:00 Asia/Taipei)
     - cron: '0 14 * * 1'
   workflow_dispatch:
 
 permissions:
   contents: read
   issues: write
+
+# Serialize the list/create sequence across scheduled and manual runs.
+concurrency:
+  group: upstream-version-check
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   check:
@@ -17,6 +26,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v6
@@ -25,16 +36,17 @@ jobs:
 
       - name: Get latest OpenSpec CLI version
         id: openspec
+        continue-on-error: true
         run: |
-          version=$(npm view @fission-ai/openspec version)
+          version=$(npm view @fission-ai/openspec version | python3 bridge/drift.py detect openspec)
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Latest OpenSpec CLI: $version"
 
       - name: Get latest Superpowers release
         id: superpowers
+        continue-on-error: true
         run: |
-          response=$(curl -fsSL https://api.github.com/repos/obra/superpowers/releases/latest)
-          tag=$(echo "$response" | jq -r '.tag_name')
+          tag=$(curl -fsSL https://api.github.com/repos/obra/superpowers/releases/latest | python3 bridge/drift.py detect superpowers)
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "Latest Superpowers: $tag"
 
@@ -48,118 +60,90 @@ jobs:
           echo "Source-review targets: OpenSpec=$pinned_openspec, Superpowers=$pinned_superpowers"
 
       - name: Install OpenSpec CLI (latest)
-        run: npm install -g @fission-ai/openspec@${{ steps.openspec.outputs.version }}
+        id: install
+        if: steps.openspec.outputs.version != ''
+        continue-on-error: true
+        env:
+          OPENSPEC_LATEST: ${{ steps.openspec.outputs.version }}
+        run: npm install -g "@fission-ai/openspec@$OPENSPEC_LATEST"
+
+      - name: Prepare schema candidate
+        id: candidate
+        if: steps.install.outcome == 'success'
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/bridge-drift-project/openspec/schemas"
+          cp -R superpowers-bridge "$RUNNER_TEMP/bridge-drift-project/openspec/schemas/"
 
       - name: Validate schema against latest OpenSpec
         id: validate
+        if: steps.candidate.outcome == 'success'
+        working-directory: ${{ runner.temp }}/bridge-drift-project
         continue-on-error: true
-        run: |
-          mkdir -p /tmp/test-project/openspec/schemas
-          cp -R superpowers-bridge /tmp/test-project/openspec/schemas/
-          cd /tmp/test-project
-          openspec schema validate superpowers-bridge
+        run: openspec schema validate superpowers-bridge
 
-      - name: Ensure drift label exists
-        # Always run so the label exists from day 1, even before the first drift fires.
-        # The Upstream Drift badge in README queries for issues with this label and would
-        # otherwise show an error / undefined state when the label doesn't yet exist.
-        uses: actions/github-script@v9
-        with:
-          script: |
-            try {
-              await github.rest.issues.createLabel({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                name: 'upstream-version-check',
-                color: 'fbca04',
-                description: 'Drift detected by weekly version-check workflow',
-              });
-              core.info('Label upstream-version-check created');
-            } catch (e) {
-              if (e.status === 422) {
-                core.info('Label upstream-version-check already exists');
-              } else {
-                throw e;
-              }
-            }
-
-      - name: Open or update drift issue
-        if: steps.openspec.outputs.version != steps.pinned.outputs.openspec || steps.superpowers.outputs.tag != steps.pinned.outputs.superpowers || steps.validate.outcome == 'failure'
-        uses: actions/github-script@v9
+      - name: Report drift and decide compatibility
+        id: report
+        if: ${{ !cancelled() }}
         env:
           OPENSPEC_LATEST: ${{ steps.openspec.outputs.version }}
           OPENSPEC_PINNED: ${{ steps.pinned.outputs.openspec }}
           SUPERPOWERS_LATEST: ${{ steps.superpowers.outputs.tag }}
           SUPERPOWERS_PINNED: ${{ steps.pinned.outputs.superpowers }}
+          OPENSPEC_INSTALL: ${{ steps.install.outcome }}
           VALIDATE_OUTCOME: ${{ steps.validate.outcome }}
+          # Optional, separately reviewed evidence. Do not set these from a drift run.
+          QUALIFIED_OPENSPEC: ${{ vars.BRIDGE_QUALIFIED_OPENSPEC }}
+          QUALIFIED_SUPERPOWERS: ${{ vars.BRIDGE_QUALIFIED_SUPERPOWERS }}
+        run: |
+          python3 bridge/drift.py report
+
+      - name: Open or update drift issue
+        # The check already set its verdict. Notification is deliberately best-effort.
+        if: ${{ !cancelled() && steps.report.outputs.notice != '' }}
+        continue-on-error: true
+        uses: actions/github-script@v9
+        env:
+          NOTICE: ${{ steps.report.outputs.notice }}
+          DRIFT_SUMMARY: ${{ steps.report.outputs.summary }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         with:
           script: |
-            const openspecLatest = process.env.OPENSPEC_LATEST;
-            const openspecPinned = process.env.OPENSPEC_PINNED;
-            const superpowersLatest = process.env.SUPERPOWERS_LATEST;
-            const superpowersPinned = process.env.SUPERPOWERS_PINNED;
-            const validateBroken = process.env.VALIDATE_OUTCOME === 'failure';
-            const runUrl = process.env.RUN_URL;
-
-            const openspecDrift = openspecPinned !== openspecLatest;
-            const superpowersDrift = superpowersPinned !== superpowersLatest;
-
+            const target = context.repo;
+            const label = 'upstream-version-check';
             const title = '[upstream-version-check] Drift detected';
-            const body = [
-              '> Auto-generated by `.github/workflows/version-check.yml` (weekly cron).',
-              '',
-              '## Detected versions',
-              '',
-              '| Component | Source-review target | Latest upstream | Drift? |',
-              '|---|---|---|---|',
-              `| OpenSpec CLI | \`${openspecPinned}\` | \`${openspecLatest}\` | ${openspecDrift ? '**Yes**' : 'No'} |`,
-              `| Superpowers | \`${superpowersPinned}\` | \`${superpowersLatest}\` | ${superpowersDrift ? '**Yes**' : 'No'} |`,
-              '',
-              `## Schema validation against \`${openspecLatest}\``,
-              '',
-              validateBroken
-                ? '❌ **`openspec schema validate superpowers-bridge` FAILED.** Structural breakage — investigate immediately.'
-                : '✅ `openspec schema validate superpowers-bridge` passed.',
-              '',
-              '## Action required',
-              '',
-              '- [ ] Review Superpowers release notes for behavioral changes (skill renames, PRECHECK semantics, transitive deps): https://github.com/obra/superpowers/releases',
-              '- [ ] Review OpenSpec changelog: https://github.com/Fission-AI/OpenSpec/releases',
-              '- [ ] Update source-versions.json only after source review; update both READMEs without implying compatibility proof.',
-              '',
-              `_Workflow run: ${runUrl}_`,
-            ].join('\n');
-
-            const { data: issues } = await github.rest.issues.listForRepo({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              labels: 'upstream-version-check',
-              per_page: 10,
-            });
-            const existing = issues.find(i => i.title === title);
-            if (existing) {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: existing.number,
-                body,
+            try {
+              const { data: repo } = await github.rest.repos.get(target);
+              if (repo.has_issues !== true) {
+                core.info('Issues disabled; use the job summary for the drift report.');
+                return;
+              }
+              // Keep the badge resolvable even before the first drift.
+              try {
+                await github.rest.issues.getLabel({ ...target, name: label });
+              } catch (error) {
+                if (error.status !== 404) throw error;
+                await github.rest.issues.createLabel({
+                  ...target, name: label, color: 'fbca04',
+                  description: 'Drift detected by weekly version-check workflow',
+                });
+              }
+              if (process.env.NOTICE !== 'true') return;
+              const issues = await github.paginate(github.rest.issues.listForRepo, {
+                ...target, state: 'open', labels: label, per_page: 100,
               });
-              core.info(`Updated existing issue #${existing.number}`);
-            } else {
-              const { data: created } = await github.rest.issues.create({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                title,
-                body,
-                labels: ['upstream-version-check'],
-              });
-              core.info(`Created issue #${created.number}`);
+              const existing = issues.find(issue => !issue.pull_request && issue.title === title);
+              const body = `${process.env.DRIFT_SUMMARY.trimEnd()}\n\n_Workflow run: ${process.env.RUN_URL}_`;
+              if (existing) {
+                await github.rest.issues.update({ ...target, issue_number: existing.number, body });
+                core.info(`Updated existing issue #${existing.number}`);
+              } else {
+                const { data: created } = await github.rest.issues.create({
+                  ...target, title, body, labels: [label],
+                });
+                core.info(`Created issue #${created.number}`);
+              }
+            } catch (error) {
+              const status = Number.isInteger(error.status) ? ` (HTTP ${error.status})` : '';
+              core.warning(`Could not deliver the optional drift notice${status}; see the job summary.`);
             }
-
-      - name: Fail run on schema breakage
-        if: steps.validate.outcome == 'failure'
-        run: |
-          echo "::error::Schema validation failed against latest OpenSpec ${{ steps.openspec.outputs.version }}"
-          exit 1

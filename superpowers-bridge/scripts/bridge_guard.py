@@ -12,7 +12,7 @@ import re
 import stat
 import subprocess
 import sys
-from typing import TYPE_CHECKING, Literal, TypeAlias, TypeGuard, TypedDict, cast
+from typing import TYPE_CHECKING, Literal, NamedTuple, TypeAlias, TypeGuard, TypedDict, cast
 
 if TYPE_CHECKING:
     from candidate_coverage import CoverageResult, CoverageScope
@@ -458,16 +458,22 @@ def contract_inputs(plan_bytes: bytes, tasks_bytes: bytes, *, required: bool = F
     that fails contract validation raises InvalidContract rather than falling
     back to legacy parsing.
     """
-    if not has_prefix(plan_bytes, TASK_PREFIX):
+    plan_probe = has_prefix(plan_bytes, TASK_PREFIX)
+    if not plan_probe and not has_prefix(tasks_bytes, TASK_PREFIX):
         if required:
             raise KnownContract('marker_required')
         return None
-    from task_dag import ContractError, GraphDiagnostic, MarkupError, TaskDiagnostic, decode_artifact, marked_contract, read_contract
+    from task_dag import (ContractError, GraphDiagnostic, MarkupError, TaskDiagnostic, decode_artifact,
+                          marked_contract, read_contract, task_contract_version, validate_index_marker)
 
     try:
-        if not marked_contract(decode_artifact(plan_bytes, errors='replace')):
+        probe_text = decode_artifact(plan_bytes, errors='replace')
+        if task_contract_version(probe_text) is None:
             if required or require_skills:
                 raise KnownContract('marker_required')
+            validate_index_marker(decode_artifact(tasks_bytes, errors='replace'), portable=False)
+            if plan_probe:
+                marked_contract(probe_text)
             return None
         plan_text = decode_artifact(plan_bytes)
         plan, checkboxes, _ = read_contract(plan_text, decode_artifact(tasks_bytes), require_skills=require_skills)
@@ -612,13 +618,15 @@ def rule_inputs(plan: bytes, marked: MarkedPlan | None, specs: Mapping[str, byte
                 load: Callable[[str], bytes], *, change: Path, repo: Path | str | None,
                 spec_prefix: str = '', resolved_specs: dict[str, bytes] | None = None,
                 stamps: ReadStamps | None = None) -> Policy | None:
-    """Resolve opted-in rule inputs and reject characterization for linked policy tasks."""
-    if not has_prefix(plan, RULE_PREFIX):
+    """Resolve v2 traces and opted-in rules without changing historical activation."""
+    rule_candidate = has_prefix(plan, RULE_PREFIX)
+    if marked is None and not rule_candidate:
         return None
+    from task_dag import ContractError, MarkupError, task_contract_version
     from rule_contract import DecisionError, DuplicateRuleError, RuleDiagnostic, ScenarioIdError, plan_marker, validate
-    from task_dag import ContractError, MarkupError
     try:
-        if not plan_marker(plan):
+        portable = marked is not None and task_contract_version(marked[0]) == 2
+        if not portable and (not rule_candidate or not plan_marker(plan)):
             return None
         if marked is None:
             raise KnownContract('rule_needs_task_contract')
@@ -796,7 +804,7 @@ def planning(change: str, repo: str | None, require_coverage: bool = False,
             **(policy.result() if policy else {})}
 
 
-def marked_verify_lines(plan_text: str, root: Path, report_path: str) -> list[str]:
+def marked_verify_lines(plan_text: str, report_bytes: bytes) -> list[str]:
     """Reject unfinished marked plan steps and return visible verify report lines."""
     from task_dag import ContractError, MarkupError, contract_lines, decode_artifact, pending_checkbox
 
@@ -804,7 +812,7 @@ def marked_verify_lines(plan_text: str, root: Path, report_path: str) -> list[st
         for number, line in contract_lines(plan_text):
             if pending_checkbox(line):
                 raise InvalidMarkup('plan.md', number, 'pending_plan')
-        report = decode_artifact(safe_read(root, report_path))
+        report = decode_artifact(report_bytes)
         return [line for _, line in contract_lines(report, 'verify.md')]
     except MarkupError as error:
         raise InvalidMarkup(error.artifact, error.line, error.kind) from error
@@ -1192,7 +1200,172 @@ def check_reviewed_digest(value: object, candidate: str) -> None:
         raise StaleCandidate()
 
 
-def run(args: Arguments, capture: list[ProjectionCapture] | None = None) -> GuardReport:
+SkillPlan: TypeAlias = dict[str, dict[str, tuple[str, ...]]]
+ReceiptObserver: TypeAlias = Callable[[Path, Path, str, SkillPlan], dict[tuple[str, str], str]]
+PortablePhase: TypeAlias = Literal['first', 'final']
+PortableApproval: TypeAlias = tuple[str, str]
+
+
+class PortableTask(NamedTuple):
+    task: str
+    skills: tuple[tuple[str, tuple[str, ...]], ...]
+    characterization: bool
+    writes: tuple[str, ...]
+    skill_pins: tuple[tuple[str, tuple[tuple[str, str], ...]], ...]
+    rule_scenarios: tuple[tuple[str, str], ...] = ()
+
+
+class PortableContext(NamedTuple):
+    """Guard-checked inputs to an embedding coordinator's portable verifier."""
+
+    root: Path
+    change: Path
+    base: str
+    revision: str
+    candidate: str
+    manifest_sha256: str
+    tasks: tuple[PortableTask, ...]
+    verification_sha256: tuple[str, str]
+    retrospective_sha256: str | None
+    portable_required: bool
+    phase: PortablePhase | None
+    manifest: tuple[tuple[str, Literal['present', 'absent']], ...]
+    disposition_paths: tuple[str, ...]
+
+
+class PortableFirstPass(NamedTuple):
+    """Provisional G28 result. Carry only through trusted coordinator state."""
+
+    context: PortableContext
+    preparation_sha256: str
+    call_id: str
+
+
+PortableVerifier: TypeAlias = Callable[[PortableContext], PortableApproval]
+PORTABLE_CHECKS = frozenset({
+    'candidate', 'candidate_artifacts', 'preflight', 'dispositions', 'assignment', 'independence',
+    'role_coverage', 'verifier_assignment', 'skill', 'skill_declaration', 'skill_pin', 'none_rationale',
+    'replay', 'order', 'unexpected_completion', 'incomplete_command', 'correlation', 'command', 'result',
+    'unexpected_events', 'test_proof', 'test_command', 'test_edits', 'test_scope', 'characterization',
+    'wrong_role_test', 'first_proof', 'portable_phase',
+    'external_scope', 'external_rules', 'external_grant', 'external_mixed', 'wrong_role_external',
+} | {
+    f'{prefix}_{kind}' for prefix in ('missing', 'unsupported') for kind in (
+        'preflight', 'assignment', 'delivery', 'load', 'invoke', 'exercise', 'test_edit', 'red',
+        'production_edit', 'green', 'baseline', 'characterization', 'result', 'freeze', 'verify',
+        'retrospective', 'reverify', 'external_approval', 'external_action', 'external_readback',
+    )
+})
+
+
+def portable_skill_pins(plan: SkillPlan) -> dict[str, str]:
+    """Bind the approved local registry and matching document bytes on each read."""
+    from skill_contract import library_root, read_local, registry, validate
+
+    keys = {key for roles in plan.values() for skills in roles.values() for key in skills}
+    if not keys:
+        return {}
+    try:
+        rows = registry()
+        root = library_root()
+        validate(plan)
+        for roles in plan.values():
+            if any(role not in rows[key][1] for role, skills in roles.items() for key in skills):
+                raise KnownContract('skill_pin')
+        pins = {key: hashlib.sha256(read_local((
+            *root, 'skills', *key.removeprefix('global:').split('/'), 'SKILL.md',
+        ))).hexdigest() for key in keys}
+        if any(pin != rows[key][0] for key, pin in pins.items()):
+            raise KnownContract('skill_pin')
+        if registry() != rows or library_root() != root:
+            raise KnownContract('skill_pin')
+        return pins
+    except (OSError, ValueError, KeyError, RuntimeError):
+        raise KnownContract('skill_pin') from None
+
+
+def check_receipts(observer: ReceiptObserver | None, root: Path, change: Path,
+                   candidate: str, plan: SkillPlan) -> None:
+    """Keep the v1 digest callback for legacy checks, not portable proof."""
+    if observer is None or any(not roles['executor'] or not roles['reviewer'] for roles in plan.values()):
+        raise KnownContract('skill_receipts')
+    required = {(task, role) for task, roles in plan.items() for role, keys in roles.items() if keys}
+    try:
+        observed = observer(root, change, candidate, {task: roles.copy() for task, roles in plan.items()})
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        raise KnownContract('skill_receipts') from None
+    if (type(observed) is not dict or observed.keys() != required
+            or not all(type(value) is str and re.fullmatch('[0-9a-f]{64}', value) for value in observed.values())
+            or len(set(observed.values())) != len(required)):
+        raise KnownContract('skill_receipts')
+
+
+def run(args: Arguments, capture: list[ProjectionCapture] | None = None, *,
+        receipts: ReceiptObserver | None = None,
+        portable_receipts: PortableVerifier | None = None,
+        portable_phase: PortablePhase | None = None,
+        portable_first_pass: PortableFirstPass | None = None) -> GuardReport:
+    """Verify around trusted observation, with separate first and final phases.
+
+    Run first with the retrospective absent. Preserve its provisional receipt
+    and independently observe that exact successful call before writing the
+    retrospective. Final requires that receipt and newly observed completion.
+    Neither phase dispatches jobs, grants authority, or accepts CLI credentials.
+    """
+    if (portable_receipts is None) != (portable_phase is None):
+        raise KnownContract('portable_phase')
+    if portable_receipts is not None and (
+            receipts is not None or args.command != 'verify' or portable_phase not in ('first', 'final')
+            or (portable_phase == 'final') != (type(portable_first_pass) is PortableFirstPass)):
+        raise KnownContract('portable_phase')
+    if portable_first_pass is not None and portable_phase != 'final':
+        raise KnownContract('portable_phase')
+    requests: list[PortableContext] = []
+    report = _evaluate(args, capture, requests, portable_phase=portable_phase)
+    if requests:
+        request = requests[0]
+        approval: PortableApproval | None = None
+        if portable_phase is not None or request.portable_required:
+            if portable_receipts is None:
+                raise KnownContract('portable_receipts')
+            if (portable_phase == 'first') != (request.retrospective_sha256 is None):
+                raise KnownContract('portable_phase')
+            if portable_first_pass is not None and portable_first_pass.context != request._replace(
+                    retrospective_sha256=None, phase='first'):
+                raise KnownContract('first_proof')
+            try:
+                approval = portable_receipts(request)
+            except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+                reason: object = error.args[0] if len(error.args) == 1 else None
+                raise KnownContract(reason if type(reason) is str and reason in PORTABLE_CHECKS
+                                    else 'portable_receipts') from None
+            except Exception:
+                raise KnownContract('portable_receipts') from None
+            if (type(approval) is not tuple or len(approval) != 2 or
+                    type(approval[0]) is not str or not re.fullmatch('[0-9a-f]{64}', approval[0]) or
+                    type(approval[1]) is not str or not re.fullmatch('[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}', approval[1])):
+                raise KnownContract('portable_receipts')
+            if portable_first_pass is not None and approval != (
+                    portable_first_pass.preparation_sha256, portable_first_pass.call_id):
+                raise KnownContract('first_proof')
+        else:
+            check_receipts(receipts, request.root, request.change, request.candidate,
+                           {task.task: dict(task.skills) for task in request.tasks})
+        current: list[PortableContext] = []
+        if _evaluate(args, None, current, portable_phase=portable_phase) != report or current != requests:
+            raise Invalid()
+        if portable_phase == 'first' and approval is not None:
+            report['portable_evidence'] = 'first_pass'
+            report['portable_first_pass'] = PortableFirstPass(request, *approval)
+        elif portable_phase == 'final':
+            report['portable_evidence'] = 'pass'
+    elif portable_phase is not None:
+        raise KnownContract('portable_receipts')
+    return report
+
+
+def _evaluate(args: Arguments, capture: list[ProjectionCapture] | None,
+              requests: list[PortableContext], *, portable_phase: PortablePhase | None) -> GuardReport:
     """Read and bind one Git-backed candidate, optionally checking its evidence."""
     if args.repo is None or args.base is None:
         raise Invalid()
@@ -1366,14 +1539,15 @@ def run(args: Arguments, capture: list[ProjectionCapture] | None = None) -> Guar
             raise RuleBlocked(list(policy.blocked))
         if any(mark != 'x' for mark in marks):
             raise Invalid()
+        report_bytes = safe_read(root, rel + '/verify.md')
         if marked is not None:
-            lines = marked_verify_lines(marked[0], root, rel + '/verify.md')
+            lines = marked_verify_lines(marked[0], report_bytes)
         else:
             plan_lines = visible(plan_bytes.decode())
             plan_ids = re.findall(r'^## Task (\d+\.\d+)(?=[:\s]|$)', '\n'.join(plan_lines), re.M)
             if sorted(plan_ids) != sorted(ids) or any(re.match(r'^\s*-\s*\[\s*[~ ]\s*\]', x) for x in plan_lines):
                 raise Invalid()
-            lines = visible(safe_read(root, rel + '/verify.md').decode())
+            lines = visible(report_bytes.decode())
         strict_report = marked is not None
         candidate_lines = section(lines, 'Candidate', marked=strict_report)
         if len(candidate_lines) != 1:
@@ -1384,7 +1558,36 @@ def run(args: Arguments, capture: list[ProjectionCapture] | None = None) -> Guar
             raise Invalid()
         if any(re.search(r'\b(?:FAIL|NOT VERIFIED|BLOCKED|PENDING)\b', line, re.I) for line in lines):
             raise Invalid()
-        verify_evidence(safe_read(root, rel + '/evidence.json'), candidate, base, ids, policy, characterizations)
+        evidence_bytes = safe_read(root, rel + '/evidence.json')
+        verify_evidence(evidence_bytes, candidate, base, ids, policy, characterizations)
+        if marked is not None:
+            from task_dag import task_contract_version
+
+            portable_required = task_contract_version(marked[0]) == 2 or (
+                policy is not None and any(rule == 'BR-PROOF' for pairs in policy.links.values()
+                                           for rule, _ in pairs))
+            if portable_phase is not None or portable_required or any(task.skills for task in marked[1].values()):
+                retrospective = None
+                retrospective_path = rel + '/retrospective.md'
+                if portable_phase is not None and not absent(root, retrospective_path):
+                    retrospective_bytes = safe_read(root, retrospective_path)
+                    if portable_phase == 'final' and not retrospective_bytes.strip():
+                        raise KnownContract('portable_phase')
+                    retrospective = hashlib.sha256(retrospective_bytes).hexdigest()
+                pins = (portable_skill_pins({task_id: task.skills for task_id, task in marked[1].items()})
+                        if portable_phase is not None else {})
+                tasks = tuple(PortableTask(
+                    task_id, tuple(sorted(task.skills.items())), task.characterization, task.writes,
+                    tuple((role, tuple((key, pins[key]) for key in keys))
+                          for role, keys in sorted(task.skills.items())) if portable_phase is not None else (),
+                    tuple(sorted(policy.links.get(task_id, ()))) if policy is not None else (),
+                ) for task_id, task in marked[1].items())
+                requests.append(PortableContext(
+                    root, change, base, head, candidate, hashlib.sha256(manifest_bytes).hexdigest(), tasks,
+                    (hashlib.sha256(report_bytes).hexdigest(), hashlib.sha256(evidence_bytes).hexdigest()),
+                    retrospective, portable_required, portable_phase, tuple(sorted(paths.items())),
+                    tuple(item.path for item in scope.dispositions) if scope is not None else (),
+                ))
     if coverage_requested or bind_projection:
         directories: ReadStamps = {}
         if bind_projection:
@@ -1517,6 +1720,19 @@ def main() -> int:
             'scenario_duplicate_rule': 'duplicate Rule scenario',
             'readiness_format': 'expected one Rule readiness: ready|blocked',
             'rule_required': 'rule contract requires at least one material Rule or Rule reference',
+            'trace_requirement_section': 'Trace IDs must be inside their active requirement',
+            'trace_requirement_field': 'Trace requires unique Requirement IDs and one Decision ID per active requirement',
+            'trace_task_section': 'Trace must be inside a task section',
+            'trace_format': 'Trace must link REQ-id or DELTA-id to DEC-id',
+            'trace_link': 'Trace target or decision is unknown, mismatched or repeated',
+            'trace_required': 'task requires at least one Trace',
+            'trace_rule_mismatch': 'Rule scenario is not owned by a traced requirement',
+            'trace_rule_required': 'a traced material requirement requires its Rule scenario',
+            'trace_target_orphaned': 'missing task Trace for target',
+            'delta_rename_pair': 'rename requires a native FROM/TO pair',
+            'delta_removal_notes': 'removal requires native Reason and Migration',
+            'delta_fields': 'declare exactly one Delta ID and Decision ID per removal or rename',
+            'delta_duplicate': 'duplicate Delta ID',
         }
         message = messages.get(error.kind, 'invalid contract')
         if error.kind in ('field_section', 'field_requirement', 'field_duplicate') and error.first in (
@@ -1524,7 +1740,7 @@ def main() -> int:
         ):
             message += ' ' + error.first
         for value in (error.first, error.second):
-            if re.fullmatch(r'(?:BR|AC)-[A-Za-z0-9][A-Za-z0-9_-]{0,95}', value):
+            if re.fullmatch(r'(?:BR|AC|REQ|DELTA|DEC)-[A-Za-z0-9][A-Za-z0-9_-]{0,95}', value):
                 message += ' ' + value
         if re.fullmatch(r'[0-9]{1,12}\.[0-9]{1,12}', error.task):
             message += ' task ' + error.task
@@ -1557,8 +1773,14 @@ def main() -> int:
         print(serialize_diagnostic({'status': 'error', 'message': message, 'code': 'invalid_input'}))
         return 1
     except KnownContract as error:
+        if error.reason in PORTABLE_CHECKS:
+            print(serialize_diagnostic({'status': 'error', 'message': 'verify: portable evidence check failed',
+                                        'code': error.reason}))
+            return 1
         messages = {
-            'marker_required': 'plan.md: bridge task contract marker required for planning',
+            'marker_required': 'plan.md: visible bridge task contract marker required',
+            'skill_receipts': 'verify: independent skill receipts required from the coordinator',
+            'portable_receipts': 'verify: independent portable receipts and retrospective required from the coordinator',
             'reference_repo_required': 'Rule reference requires planning --repo <repository root>',
             'reference_repo_invalid': 'Rule reference requires the containing Git repository root',
             'reference_inside_change': 'Rule reference must point outside the consuming change',

@@ -18,6 +18,9 @@ Delta spec template for a change.
 
 ### Requirement: <!-- requirement name -->
 <!-- requirement text — 須含 SHALL 或 MUST -->
+<!-- New plan: copy one stable Requirement ID and one Decision ID as visible, unindented lines directly under every ADDED or MODIFIED Requirement, before its scenarios. Link both IDs in the plan. A Decision ID identifies the decision; it does not establish approval or turn a nonmaterial requirement into a rule. -->
+<!-- Requirement ID: REQ-LIMIT -->
+<!-- Decision ID: DEC-LIMIT -->
 <!-- Material ADDED or MODIFIED requirement only: copy the applicable examples below as plain lines before the first scenario. Use stable unique IDs; state who decided, on what source, and why. -->
 <!-- Rule: BR-LIMIT -->
 <!-- Decision: approved -->
@@ -45,6 +48,9 @@ Delta spec template for a change.
 
 ### Requirement: <!-- 與既有 spec 中相同的 header -->
 <!-- 修改後的完整 requirement text — 含 SHALL 或 MUST -->
+<!-- For a new plan preserve or assign visible Requirement ID and Decision ID as in ADDED. For material effects also use Rule and Decision (or Rule reference) as above. -->
+<!-- Requirement ID: REQ-LIMIT -->
+<!-- Decision ID: DEC-LIMIT -->
 
 #### Scenario: <!-- scenario name（可新增、可修改） -->
 - **WHEN** <!-- condition -->
@@ -66,6 +72,10 @@ Delta spec template for a change.
 
 **Migration**: <!-- 既有呼叫方/依賴方應如何調整 -->
 
+<!-- New plan: copy both lines as written (bold labels) into each REMOVED requirement after its human Reason and Migration. Plain labels can be read as part of those native fields instead. Reference the delta and decision IDs in plan.md; do not declare retired rules here. -->
+<!-- **Delta ID**: DELTA-REMOVE -->
+<!-- **Decision ID**: DEC-RETIRE -->
+
 ---
 
 ## RENAMED Requirements
@@ -81,3 +91,6 @@ archive 時 apply 順序：RENAMED → REMOVED → MODIFIED → ADDED
 <!-- Keep FROM/TO unchanged for a pure rename. If behavior also changes, declare the rule in the full MODIFIED requirement under the new name. -->
 - FROM: `### Requirement: <Old Name>`
 - TO: `### Requirement: <New Name>`
+<!-- New plan: copy both lines as written after each FROM/TO pair, without another heading or list item; use a unique Delta ID and link it to its Decision ID in plan.md. -->
+<!-- **Delta ID**: DELTA-RENAME -->
+<!-- **Decision ID**: DEC-RENAME -->

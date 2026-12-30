@@ -2,13 +2,61 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md)
 
+## 獨立 bundle
+
+此目錄是完整的 OpenSpec schema bundle。安裝與驗證不需要 portable `bin/bridge`、
+host adapter、repository checkout 或 skill 管理工具。這是本地候選，不代表
+相容、外部採用或 adapter 合格。Superpowers 另行安裝；驗證 schema 不會安裝、載入或呼叫 skill。
+
+1. 在已授權 consumer 使用已批准的 OpenSpec 版本與既有管理工具。見
+   [固定版本上游 README](https://github.com/Fission-AI/OpenSpec/blob/288182470c89874d098609396b98ce129ff4d4ab/README.md)
+   與 [OpenSpec 安裝指引](https://openspec.dev/docs/installation)。只有已批准設定的新專案
+   才執行 `openspec init`；既有專案先檢查預設及進行中變更。
+2. 在已核准變更前確認受影響設定與同名 bundle；備份複製須事先另獲明確批准。
+   將完整且已核准的 `superpowers-bridge/` 複製到
+   `<project>/openspec/schemas/superpowers-bridge/` 或已批准的 OpenSpec 使用者 schema 目錄。
+   Linux 上 OpenSpec 2.4.2 的使用者 bundle 目標為
+   `${XDG_DATA_HOME:-$HOME/.local/share}/openspec/schemas/superpowers-bridge/`，
+   與下文的 skill 登錄檔位置不同。不要合併目錄或預設覆蓋使用中的安裝。
+3. 若要設為預設，在專案 `openspec/config.yaml` 設 `schema: superpowers-bridge`，
+   保留其他設定。優先順序為明確選擇、變更中繼資料、專案預設、引擎預設。
+   同名套件從專案優先於使用者目錄，引擎內建 package 為備援。
+4. 在目標 consumer 執行 `openspec --version`、`openspec schema which superpowers-bridge --json`
+   和 `openspec schema validate superpowers-bridge --json`，比對後兩者的名稱及 bundle 目錄。
+   既有變更另以 `openspec status --change <id> --json` 核對 `schemaName` 與 `changeRoot`，
+   不能用 `planningHome.defaultSchema` 代替。分別記錄 `VERSION`（bundle 版本）、
+   `schema.yaml` 版本、`source-versions.json`（審閱 pins）與已安裝的執行檔版本。
+   原生探索可能寫入快取；應在已批准環境或對等暫用配置採集，不可由診斷暗中執行。
+5. 升級前記錄可用版本、選擇設定與 bundle 目錄的版本身分，先分開測試選定替代品。
+   `openspec update` 更新生成的 skills，不會更新執行檔；支援時用 `--dry-run --json`
+   預覽，不強制覆寫。還原 bundle、pins 與設定須事先獲得明確批准，完成後重跑原生解析及驗證。
+   移除也須事先獲得明確批准；先找出仍選用此 schema 的變更，還原前一個預設或僅移除採用的項目，
+   再撤下已批准的那份安裝；重查勝出的 schema（包括較低優先來源）。保留變更文件、
+   歷史及無關設定；不要暗中遷移進行中的變更或移除其他元件。
+
 ## 技能契約（2.2）
 
-新計畫保留 `Bridge skill contract: 1`，每個任務 ID 分列 executor、reviewer、qa。
-每次執行 guard 加上 `--require-skills`。舊計畫不必自動遷移。
+新計畫在 `tasks.md` 與 `plan.md` 第一個核取方塊或任務前均保留可見的
+`Bridge task contract: 2`；`plan.md` 另有 `Bridge skill contract: 1`，
+每個任務 ID 分列 executor、reviewer、qa。新計畫的 guard 指令使用
+`--require-skills` 與 `--require-coverage`。舊計畫保留原契約，不自動遷移。
 在每台目標主機從可信版本建立 `~/.config/openspec/bridge-skills.tsv`，以定位字元
 分隔完整 `global:` 路徑、SKILL.md 的 SHA-256 和允許的角色。驗證不代表已執行或授權。
 詳見[格式與範例](README.md#skill-contract-22)。
+
+此 checkout 候選擴充 2.2 獨立讀取器，支援選用的操作人控制檔
+`~/.config/openspec/bridge-library-root`。不存在時維持 `~/.agents/skills`。
+存在時必須是目前使用者擁有、非群組或其他人可寫入的直接一般檔，最多 4096 bytes。
+內容只能是一個相對於 HOME 的 ASCII checkout 路徑，結尾可有一個 LF；以斜線分隔的
+各段只能使用英文字母、數字、`.`、`_`、`-`，不可為 `.`、`..` 或 `.agents.remove`。
+讀取器在該 checkout 的 `skills/` 下尋找文件；間接路徑、無效或不可用的設定均失敗，
+不回退至舊位置。專案設定不能選擇此根目錄。選擇不授予信任，仍須符合獨立 TSV
+的 pins 與角色限制。獨立讀取器只檢查文件 bytes，不檢查 portable registry 的 helper manifest。
+
+獨立 catalog installer 可用 `--root <relative>` 選擇相同 checkout；須確認 checkout
+一致且本地 Git hooks 已就位。其預設不變，遇到衝突檔案須拒絕，不可覆寫。
+這些是不同的控制，不是安裝或切換指令。此原始碼擴充不會變更使用中的 bundle、
+catalog、policy 或 service；替換須先獨立證明所有前提，並另獲授權。
 
 本套件結合 [OpenSpec](https://github.com/Fission-AI/OpenSpec) 文件與
 [Superpowers](https://github.com/obra/superpowers) 規劃及執行紀律。schema
@@ -20,16 +68,17 @@
 
 使用已授權工作區，明確指定 Git repository 根目錄、祖先 base 與現有 change
 目錄；不需要 remote。路徑應引用為參數，勿作為 shell 片段。替換 `<bundle>`；
-2.1 的每個指令都須要求 coverage：
+新計畫的每個指令都須使用兩個嚴格旗標：
 
 ```sh
-python3 -B '<bundle>/scripts/bridge_guard.py' preflight --repo '<repo>' --base '<base>' --change '<change>' --require-coverage
-python3 -B '<bundle>/scripts/bridge_guard.py' candidate --repo '<repo>' --base '<base>' --change '<change>' --require-coverage
-python3 -B '<bundle>/scripts/bridge_guard.py' verify --repo '<repo>' --base '<base>' --change '<change>' --require-coverage
+python3 -B '<bundle>/scripts/bridge_guard.py' preflight --repo '<repo>' --base '<base>' --change '<change>' --require-skills --require-coverage
+python3 -B '<bundle>/scripts/bridge_guard.py' candidate --repo '<repo>' --base '<base>' --change '<change>' --require-skills --require-coverage
+python3 -B '<bundle>/scripts/bridge_guard.py' verify --repo '<repo>' --base '<base>' --change '<change>' --require-skills --require-coverage
 ```
 
-未要求 2.1 的舊版呼叫可省略 `--require-coverage`，保留歷史語意；只有 marked 收據不代表涵蓋完整。
-沒有 coverage 的舊版或 marked 檢查成功，不等於 2.1 合格。
+歷史計畫依實際解析的版本保留標記與適用旗標：歷史 2.1 coverage 路徑要檢查 coverage，
+2.2 適用時要檢查 skills。marked 收據本身不代表涵蓋完整。不可自動遷移、移除必要標記
+或旗標，或將新契約的檢查失敗當成退回舊版的理由。
 
 前置檢查要求非空 brainstorm、proposal、design、tasks、plan，以及至少一個
 `specs/**/spec.md`。缺少即停止，不得由聊天內容重建。建立或轉移工作區須另行
@@ -42,19 +91,19 @@ python3 -B '<bundle>/scripts/bridge_guard.py' verify --repo '<repo>' --base '<ba
 `- [x] structural`、`- [x] tests`、`- [x] review`。必要工作與缺口都解決後，
 `## Overall Decision` 僅使用 `- [x] PASS`；其他狀態不是 PASS。第一次 verify 前，
 須取得並記錄對此精確 candidate 與實際證據的正面獨立審查，然後執行 verify。接著撰寫以證據為基礎的
-retrospective，再以相同 repository、base、change 與參數重跑 verify；2.1 兩次都須用
-`--require-coverage` 且要求範圍內 coverage 完整。兩次的 candidate 與 verdict 必須相同；
-失敗或漂移即停止。若 2.1 inventory 涵蓋 retrospective，須依下列條件在 candidate 凍結前
+retrospective，再以相同 repository、base、change 與參數重跑 verify；
+新計畫兩次都須使用兩個旗標，並要求範圍內 coverage 完整。兩次的 candidate 與 verdict 必須相同；
+失敗或漂移即停止。若 inventory 涵蓋 retrospective，須依下列條件在 candidate 凍結前
 規劃其 exclusion 與 disposition。先在 change 建立 `candidate-manifest.json`，例如
 `{"paths":[{"path":"src/new.py","state":"present"},{"path":"src/old.py","state":"absent"}]}`，列出相關實作
 檔（包括被忽略檔案）的 repository 相對路徑及最終狀態。preflight 容許預計新增
 檔案尚未存在、預計刪除檔案仍存在；candidate 與 verify 要求 present 存在且
 absent 不存在。現存父目錄不得為符號連結；preflight 摘要僅供準備。
 不可列入 change 內檔案；owner 與
-審查者須核對清單完整性：歷史路徑不會偵測未列入檔案及新增檔；2.1 在已授權宣告範圍內
+審查者須核對清單完整性：歷史路徑不會偵測未列入檔案及新增檔；coverage-aware 檢查在已授權宣告範圍內
 核對，已知遺漏或不確定時停止，不能證明範圍外的檔案。摘要綁定 base、HEAD、
 清單、列出的檔案與必要規劃/spec；符號連結及不支援的檔案類型會被拒絕。
-事後報告排除在摘要外。當 2.1 inventory 以 file 或 directory 涵蓋 retrospective 時，
+事後報告排除在摘要外。當 inventory 以 file 或 directory 涵蓋 retrospective 時，
 只有在 candidate 之後建立的檔案是此 change 精確 retrospective 路徑的一般檔、已明確排除且
 disposition 為 `before: absent` 與 `mode: null`、未進入 index（含 intent-to-add），且其他已綁定
 輸入沒有漂移時，才保留身分；其他情況可能使 candidate 失效或受阻。已涵蓋檔案
@@ -119,7 +168,8 @@ archive、release、PR、push、merge 均須獨立授權；archive 不等於人�
 留在同一任務。`tasks.md` 仍是正式清單。保留穩定 ID 及已有證據的進度；拆出的新工作
 使用新 ID，更新兩份文件中受影響的引用，再重新驗證。不另建逐任務檔案或追蹤表。
 
-新計畫須保留一行 `Bridge task contract: 1`。依模板填寫每個 `## Task X.Y` 或
+新計畫與任務清單均須在首個任務或核取方塊前保留一行可見且無縮排的
+`Bridge task contract: 2`。依模板填寫每個 `## Task X.Y` 或
 `## Task X.Y: 標題` 下的頂層欄位：
 
 - `Outcome`、`Owner/resolver`、`Acceptance`、`Stop`、`Resume` 須填具體內容：成果、
@@ -132,6 +182,12 @@ archive、release、PR、push、merge 均須獨立授權；archive 不等於人�
   路徑須為精確的 repository 相對路徑，各段只用英文字母、數字及 `. _ @ + -`；不接受
   絕對路徑、跳脫目錄或萬用字元。`Exclusions` 限制該任務的寫入範圍。資源及交付物
   識別碼以 ASCII 字母或數字開頭，其餘也可用 `_ . : -`。每個路徑或識別碼最多 1,024 字元。
+- 每個有效需求均有 `Trace: REQ-id => DEC-id`，每個移除或改名均有
+  `Trace: DELTA-id => DEC-id`。依[規格模板](templates/spec.md)使用穩定 ID，
+  非實質需求也須追溯至任務；純移除或改名不得捏造有效需求。
+- `Profiles` 依 executor、reviewer、QA 順序列出三個鍵；偏好不是實際模型身分。
+  以 `Check` 宣告一個或多個唯一明確測試目標，並宣告 `Semantic review: independent`。
+  審查者查核決策、任務成果及對照案例，不只比對 ID。
 
 程式碼圍欄中的範例與 HTML 註解不算欄位內容。有標記的文件不接受原始 HTML 區塊；
 HTML 註解與行內程式碼的起訖符號必須在同一行。多行範例或 HTML 註解起訖符號的示例
@@ -141,24 +197,27 @@ HTML 註解與行內程式碼的起訖符號必須在同一行。多行範例或
 改變欄位的識別。
 `tasks.md` 只接受頂層的 `- [ ] X.Y 說明` 格式及支援的勾選狀態，不接受其他清單符號
 或巢狀任務核取方塊。可並列 `- [Design](design.md)`、`- [Design](design.md "Design notes")` 或 `- [Design][notes]` 等文件連結；連結不會建立任務。請為 `notes` 提供 Markdown 參照定義；檢查器不解析連結目的地。空白欄位、`TBD` 等占位符及互相矛盾的宣告也會被拒絕。
-交付新的 2.1 計畫前及每次細化後執行：
+交付新計畫前及每次細化後執行 Bridge planning。受管變更另執行
+`openspec validate <change-id> --strict`；原生差異規格驗證與 Bridge 結構驗證互不替代。
 
 ```sh
-python3 -B '<bundle>/scripts/bridge_guard.py' planning --change '<change-dir>' --require-coverage
+python3 -B '<bundle>/scripts/bridge_guard.py' planning --change '<change-dir>' --require-skills --require-coverage
 ```
 
-未啟用規則契約時，`planning` 讀取 `plan.md` 與 `tasks.md` 的任務契約。啟用後也會讀取差異規格；不需 candidate manifest。若規格使用 `Rule reference`，或 coverage 指定 inventory 外由 guard 綁定的正式輸入，必須指定所屬 Git 根目錄：
+未啟用規則契約時，契約 2 仍檢查需求與差異規格的追溯及 plan、tasks；不需 candidate manifest。
+若規格使用 `Rule reference`，或 coverage 指定 inventory 外由 guard 綁定的正式輸入，必須指定所屬 Git 根目錄：
 
 ```sh
-python3 -B '<bundle>/scripts/bridge_guard.py' planning --repo '<repo>' --change '<change-dir>' --require-coverage
+python3 -B '<bundle>/scripts/bridge_guard.py' planning --repo '<repo>' --change '<change-dir>' --require-skills --require-coverage
 ```
 
 既有 marked pre-2.1 計畫若未要求 coverage，省略 `--require-coverage`；不要隱含遷移，
 也不要在必要宣告缺失或無效時退回舊版。`project --phase planning` 須沿用成功 planning
-收據相同的 `--repo` 與 `--require-coverage` 選擇，並提供當前 snapshot 及已確認的 holds。
+收據相同的 `--repo` 與適用旗標，並提供當前 snapshot 及已確認的 holds。
 
 CLI 參數以實際套件的 `scripts/bridge_guard.py --help` 為準。
-缺少標記會失敗；未知或重複標記在任何讀取此契約的指令中均會失敗。`preflight`、
+`planning` 要求支援的任務契約標記；歷史契約 1、無標記的舊版及新契約 2 不可混用。
+未知或重複標記在任何讀取此契約的指令中均會失敗。`preflight`、
 `candidate`、`verify` 也會依 `tasks.md` 檢查有標記的計畫；candidate 摘要仍綁定原始
 位元組。對有標記的計畫，`verify` 要求報告區段必須可見，且不接受一般 Markdown
 清單項目（含巢狀項目）上的未完成核取方塊。未標記的舊計畫保有既有檢查及投影行為，
@@ -198,12 +257,12 @@ spec 搜尋最多訪問 8,192 個項目（含未選取的同層項目）、深�
 manifest 重複宣告。characterization 的任務 ID、owner 與專屬測試／fixture 寫入路徑是不同事實；
 必要唯讀輸入不變成寫入。characterization 不能替代行為 RED/GREEN 或已連結的規則證據。
 
-先執行對應 guard 階段，2.1 加 `--require-coverage`；Apply 使用含明確 repo、base、change 的
+先執行對應 guard 階段，新計畫用兩個旗標；Apply 使用含明確 repo、base、change 的
 `preflight`。成功的 marked `planning` 或 `preflight` 回傳 snapshot ID；決策 owner 須針對相同
 change、階段及 snapshot 核對所有 holds。以下使用解析後的 bundle，替換真實路徑與 ID：
 
 ```sh
-python3 -B '<bundle>/scripts/bridge_guard.py' project --phase preflight --repo '<repo>' --base '<base>' --change '<change-dir>' --require-coverage --snapshot '<snapshot-id>' --holds-for '<snapshot-id>' --hold '<task-id>' --format ascii
+python3 -B '<bundle>/scripts/bridge_guard.py' project --phase preflight --repo '<repo>' --base '<base>' --change '<change-dir>' --require-skills --require-coverage --snapshot '<snapshot-id>' --holds-for '<snapshot-id>' --hold '<task-id>' --format ascii
 ```
 
 只有 owner 確認集合為空才可不傳 `--hold`。確認缺失、未解決、過期或不相符時，不得提供可用批次；

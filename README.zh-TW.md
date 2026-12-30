@@ -22,7 +22,30 @@
 
 ## 安裝
 
-候選範圍、合格投影、舊版限制與 v2 合約見 [bridge 說明](./superpowers-bridge/README.zh-TW.md#合格的涵蓋範圍與投影)。此本地 fork 不代表相容性或外部 consumer 已獲驗收。安裝須另行授權。
+請先閱讀[安裝、診斷與復原指引](./docs/bridge/guide.zh-TW.md)。
+可只使用[自包含 OpenSpec bundle](./superpowers-bridge/README.zh-TW.md#獨立-bundle)，
+不需 portable CLI；也可選用本 repository 的唯讀 CLI 診斷。
+[涵蓋與投影操作說明](./superpowers-bridge/README.zh-TW.md#合格的涵蓋範圍與投影)
+區分新舊計畫契約。本地候選不是正式發佈，不能證明外部 consumer 採用、adapter 合格或相容。
+安裝須另行授權。
+
+## 使用 OpenSpec 開發 Bridge
+
+本 fork 在 `superpowers-bridge/` 開發並發佈 bundle，同時在自己的
+[OpenSpec 專案](./openspec/config.yaml) 使用另行確認身分的參考版本。
+處理 [portable-bridge](./openspec/changes/portable-bridge/proposal.md) 時，
+請將 `openspec status --change portable-bridge --json` 和
+`openspec schema which superpowers-bridge` 的結果與
+[記錄的參考版本](./openspec/changes/portable-bridge/design.md) 核對。
+請勿以工作目錄中的候選 guard 取代參考版本。
+
+提議中的規格差異、`tasks.md` 與 `plan.md` 均由該變更管理。`openspec/specs/`
+只存放已接受的基準規格，不存放待審的差異。`docs/superpowers/` 保留歷史文件與獨立設計，
+不得在此另建同一變更的可編輯計畫。文件就緒不代表獲准執行。
+
+## 開發檢查
+
+見[嚴格 Python 型別檢查與離線回歸](./tests/README.md)。
 
 ## Roadmap
 

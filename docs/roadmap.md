@@ -4,6 +4,15 @@
 
 This repository is actively maintained as a side project. The roadmap below sketches what's planned but isn't a contract — items can shift based on what real usage surfaces.
 
+## Portable Bridge — Local candidate
+
+Start with the [adoption guide](bridge/guide.md) for the standalone bundle or
+optional portable CLI, effective installation checks, upgrades, rollback and
+removal. See the [active change](../openspec/changes/portable-bridge/proposal.md)
+for scope. Offline fixtures and local guards are not a release, external adoption,
+or qualification of a host adapter. No integration is required to use the bundle
+with OpenSpec.
+
 ## v1 — Released
 
 - [x] **`superpowers-bridge`** — bridges OpenSpec ↔ obra/superpowers + native `retrospective` artifact

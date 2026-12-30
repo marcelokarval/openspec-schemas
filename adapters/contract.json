@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Portable Bridge adapter transport v1",
+  "description": "Read-only Bridge queries use the existing envelope unchanged. Native events and gate results describe a specific call; they are not proof, host permission, or an execution grant. Reject duplicate keys and non-integer version tokens before normalization.",
+  "oneOf": [
+    {"$ref": "../bridge/envelope.schema.json"},
+    {"$ref": "#/$defs/nativeEvent"},
+    {"$ref": "#/$defs/gateResult"}
+  ],
+  "$defs": {
+    "identifier": {"$ref": "../bridge/envelope.schema.json#/$defs/identifier"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"},
+    "composition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["harness", "version", "backend_sha256", "binary_sha256", "plugin_sha256s",
+                   "adapter_revision", "operation", "capability", "policy_sha256", "root", "target"],
+      "properties": {
+        "harness": {"$ref": "#/$defs/identifier"},
+        "version": {"$ref": "#/$defs/identifier"},
+        "backend_sha256": {"$ref": "#/$defs/sha256"},
+        "binary_sha256": {"$ref": "#/$defs/sha256"},
+        "plugin_sha256s": {
+          "type": "array",
+          "description": "Actual loaded plugin identities in execution order; [] means independently observed empty, not unknown.",
+          "items": {"$ref": "#/$defs/sha256"}
+        },
+        "adapter_revision": {
+          "type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$(?![\\s\\S])",
+          "description": "Immutable revision or content identity of the loaded adapter."
+        },
+        "operation": {"$ref": "#/$defs/identifier", "description": "Native operation, not a read-only Bridge query."},
+        "capability": {"$ref": "#/$defs/identifier", "description": "One actual route, not the harness name."},
+        "policy_sha256": {"$ref": "#/$defs/sha256", "description": "Fingerprint of the complete resolved decision inputs for this row."},
+        "root": {"$ref": "#/$defs/identifier"},
+        "target": {"$ref": "#/$defs/identifier"}
+      }
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["session", "root", "target", "call", "request_sha256"],
+      "properties": {
+        "session": {"$ref": "#/$defs/identifier"},
+        "root": {"$ref": "#/$defs/identifier"},
+        "target": {"$ref": "#/$defs/identifier"},
+        "call": {"$ref": "#/$defs/identifier"},
+        "request_sha256": {
+          "$ref": "#/$defs/sha256",
+          "description": "Hash of the normalized assignment, change, scope, snapshot, native operation and effective arguments. Does not convey the arguments."
+        }
+      },
+      "description": "Opaque IDs obtained from trusted mappings, not paths, addresses, or agent text."
+    },
+    "nativeEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "kind", "phase", "composition", "binding"],
+      "properties": {
+        "version": {"const": 1},
+        "kind": {"const": "native-event"},
+        "phase": {
+          "enum": ["delivery", "checked", "final", "result"],
+          "description": "Delivery alone is not a tool event. Final identifies the effective operand at the effect boundary; result correlates to that final call."
+        },
+        "composition": {"$ref": "#/$defs/composition"},
+        "binding": {"$ref": "#/$defs/binding"}
+      }
+    },
+    "gateDecision": {"enum": ["abstain", "refuse"]},
+    "gateResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "kind", "composition", "binding", "decision", "reason"],
+      "properties": {
+        "version": {"const": 1},
+        "kind": {"const": "gate-result"},
+        "composition": {"$ref": "#/$defs/composition"},
+        "binding": {"$ref": "#/$defs/binding"},
+        "decision": {"$ref": "#/$defs/gateDecision"},
+        "reason": {"enum": ["no-objection", "policy-blocked", "identity-unbound", "gate-unavailable",
+                            "route-unqualified", "binding-drift"]}
+      },
+      "if": {"properties": {"decision": {"const": "abstain"}}},
+      "then": {"properties": {"reason": {"const": "no-objection"}}},
+      "else": {"properties": {"reason": {"not": {"const": "no-objection"}}}},
+      "description": "Abstention leaves the native decision intact; refusal must stop a covered operation before effects. Without a trusted binding, hold locally rather than fabricate one."
+    }
+  }
+}

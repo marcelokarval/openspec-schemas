@@ -46,6 +46,12 @@ artifacts:
       requirements and testable scenarios. Follow the template's ADDED,
       MODIFIED, REMOVED and RENAMED delta semantics including full modified
       requirements, Reason/Migration for removals and FROM/TO for renames.
+      For a new plan give every ADDED or MODIFIED requirement one stable
+      Requirement ID: REQ-id and Decision ID: DEC-id as visible, unindented
+      lines under the requirement, before its scenarios. A requirement ID is
+      unique in the change. A decision ID identifies a considered decision,
+      not permission, and can be shared by multiple requirements. Include
+      these IDs for nonmaterial requirements without declaring a Rule.
       For a material rule use the template's Rule and Decision lines, or a Rule
       reference to its canonical definition. Give every visible scenario of
       that requirement exactly one stable Scenario ID, including the boundary
@@ -56,7 +62,13 @@ artifacts:
       Keep the same capability, full requirement heading including its anchor,
       and Rule ID, so the guard uses the modified decision and scenarios. Keep
       REMOVED Reason/Migration and RENAMED FROM/TO intact. A pure rename adds no
-      policy. If a removal or cross-cutting change alters a surviving consumer's
+      policy. For new plans use separate **Delta ID**: DELTA-id and
+      **Decision ID**: DEC-id lines within each REMOVED requirement, after
+      Reason and Migration, or after each RENAMED FROM/TO pair. Keep the native
+      headings and fields; bold metadata labels preserve human Reason and
+      Migration text when OpenSpec reads the delta. Identify each operation
+      uniquely; these IDs never turn retired policy back on.
+      If a removal or cross-cutting change alters a surviving consumer's
       outcome, specify that outcome there and reference its canonical decision.
     requires: [proposal]
   - id: tasks
@@ -64,7 +76,9 @@ artifacts:
     description: Stable coarse task checklist
     template: tasks.md
     instruction: |
-      Use unique stable numeric IDs as in the template; map plan steps to IDs.
+      For new work keep the visible Bridge task contract: 2 header; plan.md
+      must carry the same marker. Use unique stable numeric IDs as in the
+      template; map plan steps to IDs. Do not insert the header in old indices.
       Do not silently defer mandatory tasks.
     requires: [specs, design]
   - id: plan
@@ -89,23 +103,39 @@ artifacts:
       IDs and proven progress; assign new IDs to new work and update affected
       references in both artifacts. tasks.md stays the canonical checklist; do not
       create task files or another tracker.
-      For new plans since 2.2 keep Bridge skill contract: 1 and pass --require-skills
-      to every bridge_guard command in addition to the coverage requirements.
+      For new plans require --require-coverage and --require-skills on every
+      bridge_guard command. Keep Bridge skill contract: 1 as a visible header.
       Under each literal task ID select skills for executor, reviewer and qa
       from the destination's trusted registry. Use exact global: paths or none
       with rationale. Hand off each role's list; revalidate on the target host.
       Do not infer invocation or permission from selection. Preserve older plans.
-      For a new plan keep Bridge task contract: 1. Fill every microcontract under
+      For a new plan keep Bridge task contract: 2, matching tasks.md. Put task
+      markers on plain, unindented lines before the first task or checkbox,
+      never in code or comments. Uncomment Bridge rule contract: 1 only for
+      material rules. Without that marker the guard still checks v2 traces.
+      Preserve the historical contract versions and rules for older plans.
+      Fill every microcontract under
       its ## Task X.Y heading: outcome, owner/resolver, other inputs, dependency
       IDs and exact needed outputs, produced output, exact write paths and
       exclusions, shared resource IDs, acceptance, stop and resume conditions.
       Give each edge one Needs: ID => output-id matching the predecessor's
       Produces. Declare none explicitly only where the template permits it.
-      For material effects add the rule marker and link each affected task to
-      its rule/scenario pairs and readiness as in the template. At review ask:
+      Give each task Trace: REQ-id => DEC-id for each active requirement it
+      implements and Trace: DELTA-id => DEC-id for each native removal or
+      rename it implements. Cover every active requirement and historical
+      operation, without inventing active requirements for pure deltas. Declare Profiles in
+      executor, reviewer, QA order, Check as one or more unique literal test
+      targets, and Semantic review: independent. Profiles select keys, not
+      observed identities. For material effects link each affected task to
+      its traced requirements' rule/scenario pairs and readiness. Nonmaterial
+      requirements need no Rule, Rule scenario or Rule readiness. At review ask:
       Could incompatible outcomes both pass the scenarios? Must the implementer
       invent policy to proceed? If either is yes, refine the affected decision
       or scenario before dispatch; proposed or blocked decisions grant nothing.
+      An independent reviewer must compare task outcomes and proof against the
+      contrasting scenarios, not just their IDs. A structural pass can coexist
+      with reversed behavior; reconcile a hold for the affected task with the
+      authorized owner and re-project its descendants, not unrelated work.
       OpenSpec validate <change-id> --strict checks delta grammar, not the Bridge
       contract. For 2.1 declare Candidate coverage as in the plan template and
       require it; do not implicitly migrate marked pre-2.1 plans. Before candidate
@@ -113,7 +143,8 @@ artifacts:
       disposition under the resolved bundle README's "Preflight and verification"
       (EN) / "前置檢查與驗證" (zh-TW) conditions. Before handoff and after
       refinement run python3 -B "<bundle>/scripts/bridge_guard.py"
-      planning --change "<change-dir>"; add --require-coverage for 2.1.
+      planning --change "<change-dir>" --require-coverage --require-skills
+      for a new plan. Use the resolved legacy requirements for historical plans.
       Add --repo "<containing-git-root>" when a spec uses Rule reference or
       coverage names a guard-bound canonical input outside its inventory.
       Use the resolved bundle's README and guard --help for CLI arguments.
@@ -124,8 +155,8 @@ artifacts:
       change and phase: take projection_snapshot.id and run python3 -B
       "<bundle>/scripts/bridge_guard.py" project --phase planning --change
       "<change-dir>" --snapshot "<id>" --holds-for "<id>" --format ascii
-      adding --require-coverage for 2.1 and the same --repo as planning when
-      required. Use --format mermaid for
+      with the same --require-coverage, --require-skills and --repo selections
+      as planning. Use --format mermaid for
       Mermaid. Reconcile all applicable holds with their authorized decision owner
       for the current change, phase and snapshot; add --hold <task-id> per hold,
       or no --hold only when confirmed empty. Missing, unknown or stale decisions
@@ -150,8 +181,9 @@ artifacts:
       Before preflight, create candidate-manifest.json with explicit relevant
       implementation paths and final present/absent states, including ignored
       files. After implementation run the candidate guard with explicit repository,
-      base and change; for 2.1 pass --require-coverage to preflight, candidate
-      and verify and require complete coverage for candidate and verify.
+      base and change; for new plans pass --require-coverage and --require-skills
+      to preflight, candidate and verify. Require complete coverage for
+      candidate and verify; preserve corresponding historical requirements.
       Record the candidate hash in verify.md. Run and record OpenSpec strict
       delta validation as well as the complementary Bridge checks, and record
       mandatory structural validation, tests and independent review; an
@@ -179,7 +211,7 @@ artifacts:
     template: retrospective.md
     instruction: |
       Run bridge_guard.py verify with the same explicit repository, base and
-      change, adding --require-coverage for 2.1. STOP on any failure. Write an
+      change and the same coverage and skill flags. STOP on any failure. Write an
       evidence-based retrospective, then repeat verify and require the same
       candidate and verdict;
       self-reported results are not independent proof or human approval.
@@ -193,7 +225,9 @@ apply:
   instruction: |
     Select an already authorized repository workspace and explicit Git base.
     Run python3 -B <bundle>/scripts/bridge_guard.py preflight --repo <repo>
-    --base <base> --change <change>, adding --require-coverage for 2.1.
+    --base <base> --change <change> --require-coverage --require-skills for a
+    new plan. For historical plans use the resolved guard requirements,
+    adding --require-coverage for 2.1 and --require-skills for 2.2 when applicable.
     Quote arguments in a shell. STOP if the
     named change or required artifacts are missing; do not reconstruct them.
     Workspace creation or transfer needs separate authorization and preflight.
@@ -207,7 +241,7 @@ apply:
     For projection_mode marked, use its projection_snapshot.id with:
     python3 -B "<bundle>/scripts/bridge_guard.py" project --phase preflight
     --repo "<repo>" --base "<base>" --change "<change>" --snapshot "<id>"
-    --holds-for "<id>" --format ascii, adding --require-coverage for 2.1.
+    --holds-for "<id>" --format ascii, with the same coverage and skill flags.
     For Mermaid use --format mermaid. Reconcile all applicable holds with the
     authorized decision owner for this change, phase and snapshot; pass --hold
     <task-id> per confirmed hold, or none only if explicitly confirmed empty.

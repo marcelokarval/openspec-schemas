@@ -19,11 +19,15 @@ openspec-schemas/                     ← 本 repo
 ├── .github/workflows/
 │   ├── validate-schemas.yml          ← CI 對每個 bridge 跑 openspec schema validate
 │   └── version-check.yml             ← 每週驗證 upstream OpenSpec / Superpowers,落後就開 issue
+├── openspec/                         ← 本 repo 作為消費者，以 superpowers-bridge 管理變更
+│   ├── config.yaml                   ← 專案預設 schema；另核對變更實際解析的版本
+│   ├── changes/portable-bridge/       ← 提案、規格差異、唯一的 tasks.md 與 plan.md
+│   └── specs/                        ← 已接受的基準規格，不提前同步
 ├── docs/
 │   ├── roadmap.md / .zh-TW.md        ← 公開 roadmap
 │   └── superpowers/
-│       ├── specs/                    ← 設計 spec(brainstorming 產出)
-│       └── plans/                    ← 實作 plan(writing-plans 產出)
+│       ├── specs/                    ← 歷史與獨立設計，不是 OpenSpec 變更
+│       └── plans/                    ← 歷史與獨立計畫，不得複製受管變更進度
 └── superpowers-bridge/                ← 第一個 bridge,自包式 schema bundle
     ├── README.md / .zh-TW.md         ← 完整 bridge 文件(含 install + integration runbook)
     ├── schema.yaml                   ← OpenSpec 讀的 schema 定義
@@ -39,6 +43,18 @@ openspec-schemas/                     ← 本 repo
 ```
 
 未來新增 bridge:在 repo 根加一個 `<new-bridge>/` 子目錄,內含與 `superpowers-bridge/` 相同結構。CI matrix 在 `.github/workflows/validate-schemas.yml` 的 `matrix.bridge` 加一行即可。
+
+本 repo 同時是生產者與消費者。請依 [變更設計](./openspec/changes/portable-bridge/design.md)
+核對參考 bundle 與 OpenSpec 解析的變更路徑；不得讓開發中的 guard 自行核准變更。
+規劃完成不等於授權執行。
+
+一般安裝、升級、移除與診斷見[採用指引](./docs/bridge/guide.zh-TW.md)；
+只安裝 bundle 時，依[套件內說明](./superpowers-bridge/README.zh-TW.md#獨立-bundle)，
+不需要 portable CLI 或 adapter。新候選使用 `tasks.md` 與 `plan.md` 中一致的
+`Bridge task contract: 2`、plan 的 `Bridge skill contract: 1`，以及有實質規則時
+的 `Bridge rule contract: 1`。執行 guard 時使用 `--require-skills --require-coverage`；
+不替既有參考版本或歷史計畫補標記。獨立審查同一 candidate 的實際證據後，
+先 Verify，寫 retrospective，再對同一 candidate Verify；唯讀診斷不授權執行。
 
 ## 命名約定
 

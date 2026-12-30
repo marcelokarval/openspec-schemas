@@ -21,7 +21,27 @@ Benefits:
 
 ## Install
 
-See [`superpowers-bridge/README.md`](./superpowers-bridge/README.md#qualified-coverage-and-projection) for the coverage-aware candidate and projection route, legacy limits and the v2 contract. This local fork is not an accepted compatibility or external-consumer claim. Installation requires separate authorization.
+Start with the [installation, diagnosis, and recovery guide](./docs/bridge/guide.md).
+Choose the [self-contained OpenSpec bundle](./superpowers-bridge/README.md#standalone-bundle)
+without the portable CLI, or add the repository's optional read-only CLI for
+diagnostics. The [coverage and projection runbook](./superpowers-bridge/README.md#qualified-coverage-and-projection)
+explains new and historical plan contracts. This local candidate is not a release
+or proof of external-consumer adoption, adapter qualification, or compatibility.
+Installation requires separate authorization.
+
+## Developing the Bridge with OpenSpec
+
+This fork produces the bundle in `superpowers-bridge/` and consumes a separately
+identified reference release for its own [OpenSpec project](./openspec/config.yaml).
+For [portable-bridge](./openspec/changes/portable-bridge/proposal.md), check
+`openspec status --change portable-bridge --json` and `openspec schema which superpowers-bridge`
+against the [recorded reference](./openspec/changes/portable-bridge/design.md).
+Do not substitute the candidate guard from the working tree.
+
+The change owns its proposed deltas, `tasks.md` and `plan.md`. `openspec/specs/`
+is for accepted baseline specifications, not pending deltas. `docs/superpowers/`
+retains historical and independent designs, never a second editable plan for this change.
+Artifact availability does not authorize execution.
 
 ## Development checks
 

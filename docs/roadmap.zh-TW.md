@@ -4,6 +4,13 @@
 
 本 repo 是一個持續維護中的個人 side project。下面的 roadmap 是規劃,不是承諾 —— 項目會視實際使用回饋而調整。
 
+## Portable Bridge — 本地候選
+
+請從[採用指引](bridge/guide.zh-TW.md)查看獨立 bundle、選用 portable CLI、
+實際安裝檢查、升級、回復與移除。範圍見[進行中的變更](../openspec/changes/portable-bridge/proposal.md)。
+離線 fixture 與本地 guard 不等於發佈、外部採用或 host adapter 合格。
+在 OpenSpec 使用 bundle 不需額外整合。
+
 ## v1 — 已釋出
 
 - [x] **`superpowers-bridge`** — 串接 OpenSpec ↔ obra/superpowers,自帶 `retrospective` artifact
