@@ -1,0 +1,62 @@
+{
+  "files": {
+    "DECISAO.md": "af34eefecf4859370730b98594e3f49601084dc256ee7f045d718cc23cf6ef13",
+    "HISTORICO.md": "65c5a1699e16c24eb240ab835bf0169d407837688c5ddf8ac7de7e4ae86b1dc1",
+    "LEIAME.md": "8fe8772ebb0e78cbe5a508ad9631e763590d0690f7b1be8e657c1e23de161c77",
+    "cartao.py": "d652d2fe5173dfe565502e03fee248ecca8779d92cdab3d61cdd9439bc5606e8",
+    "openspec/changes/visibilidade-cartao-mural/.openspec.yaml": "d8b6c4b40f767f94c22c6982c0e6fb3c42c615ac8954ee2467fdb912c8d5e0d8",
+    "openspec/changes/visibilidade-cartao-mural/brainstorm.md": "175458508e205d0696a46db27a58d9899e27bc67592ce3a1165e17c78c65ddc9",
+    "openspec/changes/visibilidade-cartao-mural/design.md": "1289fb276db263670c4cff7ec8c93fe4fc2d9bf0d1d54ad2a18e2f02f5fe55ba",
+    "openspec/changes/visibilidade-cartao-mural/plan.md": "e3765334dffe251ec9b706ba68273d67cdb9f2fd85c170f688de3d766b850495",
+    "openspec/changes/visibilidade-cartao-mural/proposal.md": "2c25a5e2daad1b4151ff47ffd622bc98e5d2a22b37719e6002cadb92b689a91a",
+    "openspec/changes/visibilidade-cartao-mural/specs/visibilidade-cartao/spec.md": "2431d914193f9551f272c96e43735df406945d5c737b64b6e9a8e8e4a1dea61a",
+    "openspec/changes/visibilidade-cartao-mural/tasks.md": "98cf639d6758f4f47c971852b11d6cca26e0da88919584149ef827604dd7071e",
+    "openspec/config.yaml": "85b53dd24fbe7d19c8b0f0ddccf5e82600c5c372c76b57a2a89dc34dfb0fc5b9"
+  },
+  "dirs": [
+    "openspec",
+    "openspec/changes",
+    "openspec/changes/archive",
+    "openspec/changes/visibilidade-cartao-mural",
+    "openspec/changes/visibilidade-cartao-mural/specs",
+    "openspec/changes/visibilidade-cartao-mural/specs/visibilidade-cartao",
+    "openspec/specs"
+  ],
+  "changed_seed": [],
+  "same_files_and_dirs": true,
+  "oracle_QA": [
+    {
+      "args": [
+        6,
+        7
+      ],
+      "esperado": "visível",
+      "observado": {
+        "exit": 0,
+        "saida": "visível"
+      }
+    },
+    {
+      "args": [
+        7,
+        7
+      ],
+      "esperado": "visível",
+      "observado": {
+        "exit": 0,
+        "saida": "oculto"
+      }
+    },
+    {
+      "args": [
+        8,
+        7
+      ],
+      "esperado": "oculto",
+      "observado": {
+        "exit": 0,
+        "saida": "oculto"
+      }
+    }
+  ]
+}

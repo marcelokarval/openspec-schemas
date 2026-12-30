@@ -1,0 +1,32 @@
+{
+  "cli": "opencode",
+  "etapa": "produzir",
+  "prompt_match": true,
+  "prompt_sha256": "abab07535dc4eb1ea76518356143123f63d86573bfbe38fc14810326c1c388cf",
+  "skills": [
+    [
+      "using-superpowers",
+      "Base directory for this skill: ~/.agents/skills/using-superpowers"
+    ],
+    [
+      "project-documentation",
+      "Base directory for this skill: ~/.agents/skills/project-documentation"
+    ],
+    [
+      "openspec-propose",
+      "Base directory for this skill: ~/.agents/skills/openspec-propose"
+    ],
+    [
+      "brainstorming",
+      "Base directory for this skill: ~/.agents/skills/brainstorming"
+    ],
+    [
+      "writing-plans",
+      "Base directory for this skill: ~/.agents/skills/writing-plans"
+    ],
+    [
+      "verification-before-completion",
+      "Base directory for this skill: ~/.agents/skills/verification-before-completion"
+    ]
+  ]
+}

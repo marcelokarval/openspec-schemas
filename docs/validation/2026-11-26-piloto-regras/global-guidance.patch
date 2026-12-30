@@ -1,0 +1,62 @@
+Nota de promoção (somente após autorização): a partir de ~/.agents, confira os modos da base
+(AGENTS.md 0664; skills/project-documentation/SKILL.md 0600; referência nova ausente).
+Se divergirem, reconcilie antes de aplicar. Git não representa a privacidade POSIX no diff.
+Com PATCH apontando para este arquivo, use:
+  (umask 077 && git apply --check --whitespace=error-all "$PATCH" && git apply "$PATCH" && chmod 0664 AGENTS.md && chmod 0600 skills/project-documentation/SKILL.md skills/project-documentation/references/regras-materiais.md)
+Confira os três modos efetivos com stat antes de concluir a promoção.
+
+diff --git a/AGENTS.md b/AGENTS.md
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -135,8 +135,8 @@
+ ### Planejamento e prontidão das tarefas
+ 
+ - Com o bridge, registre requisitos e cenários nas specs, use `tasks.md` como índice canônico e `plan.md` para os microcontratos por ID. Separe resultados aceitáveis independentemente e mantenha os passos auxiliares junto do resultado que provam. Ao refinar, preserve IDs e progresso comprovado, dê novos IDs ao trabalho novo, atualize as referências afetadas e revalide antes do aceite. Sem OpenSpec, use o plano já adotado, sem criar outra fonte.
+-- Use o formato do bundle resolvido. Se ele oferecer `bridge_guard.py planning`, preencha o contrato marcado nos novos planos conforme seu template: responsável, insumos, saídas exatas consumidas e produzidas, limites de escrita, exclusões, recursos, aceite, parada e retomada. Confirme o comando no `--help` do guard resolvido. Rode `python3 -B "<bundle>/scripts/bridge_guard.py" planning --change "<diretório-da-mudança>"` antes da entrega do plano e após refinamento. O guard verifica estrutura; a revisão verifica significado, escopo, insumos e aceite. Em bundle anterior, aplique suas regras de prontidão, sem exigir um comando que ele não oferece nem registrar validação estrutural inexistente. Preserve planos legados quando suportados, sem acrescentar marcador ou migrar por inferência. Se faltar uma capacidade prometida pelo bundle, reporte a inconsistência em vez de tratá-la como modo legado.
+-- **DAG das tarefas:** ao entregar um plano multitarefa, apresente a visão em ASCII, a situação por ID e a próxima frente. Use o gerador do bundle resolvido. No formato marcado, separe prontidão por dependência, conflitos declarados e lote projetado; confira os recursos reais. No formato anterior, a próxima frente por dependência não presume ausência de conflito; confira-o separadamente. Sem bridge aplicável, derive a informação do plano já adotado, sem instalar gerador. Na retomada, recalcule da fonte e reapresente quando houver mudança relevante. Dependência desconhecida não significa independência; checkbox ou projeção não provam aceite, execução ou autorização.
++- Use o formato do bundle resolvido. Se ele oferecer `bridge_guard.py planning`, preencha o contrato marcado nos novos planos conforme seu template: responsável, insumos, saídas exatas consumidas e produzidas, limites de escrita, exclusões, recursos, aceite, parada e retomada. Antes da entrega do plano e após refinamento, execute `planning` conforme o README e o `--help` do bundle efetivo. Se a mudança referenciar explicitamente uma fonte normativa local fora dela e o guard exigir `--repo`, indique a raiz Git autorizada que contém a mudança. Sem essa raiz, informe a limitação da referência; não crie repositório nem imponha a opção a outros casos ou bundles. O guard verifica estrutura; a revisão verifica significado, escopo, insumos e aceite. Em bundle anterior, aplique suas regras de prontidão, sem exigir um comando que ele não oferece nem registrar validação estrutural inexistente. Preserve planos legados quando suportados, sem acrescentar marcador ou migrar por inferência. Se faltar uma capacidade prometida pelo bundle, reporte a inconsistência em vez de tratá-la como modo legado.
++- **DAG das tarefas:** ao entregar um plano multitarefa, apresente a visão em ASCII, a situação por ID e a próxima frente. Use o gerador do bundle resolvido. Antes de encaminhar a frente indicada pelo DAG, confronte os IDs com eventuais bloqueios de política reportados pelo guard. Uma decisão pendente impede as tarefas que dela dependem; não a converta em aresta do grafo nem retenha tarefas independentes já prontas e autorizadas. No formato marcado, separe prontidão por dependência, conflitos declarados e lote projetado; confira os recursos reais. No formato anterior, a próxima frente por dependência não presume ausência de conflito; confira-o separadamente. Sem bridge aplicável, derive a informação do plano já adotado, sem instalar gerador. Na retomada, recalcule da fonte e reapresente quando houver mudança relevante. Dependência desconhecida não significa independência; checkbox ou projeção não provam aceite, execução ou autorização.
+ 
+ ### Aplicação e entrega
+ 
+@@ -149,6 +149,8 @@
+ 
+ - **Acionamento por intenção:** invoque [project-documentation](skills/project-documentation/SKILL.md) em pedidos documentais de projeto e ao identificar impacto material de uma decisão ou mudança sobre contratos, arquitetura, procedimentos ou instruções vigentes, mesmo antes de haver diff. Use as fontes locais e prova proporcional; não abra um ciclo de implementação para uma entrega só documental.
+ 
++Para cada efeito material, indique as fontes e o comportamento observado, quem tem autoridade para decidir e qual resultado se pretende. Mostre um caso próximo que exige outro resultado. Se faltar decisão ou prova, explicite a lacuna e qual parte do trabalho depende dela; frentes independentes já autorizadas podem seguir.
++
+ - **Mudança de regra exige reconciliação documental.** Nova regra de negócio, alteração de lógica, invariantes, arquitetura, dados, interfaces, permissões, configuração ou procedimento operacional deve incluir a revisão das fontes que possam orientar pessoas ou agentes ao comportamento antigo. Vale para decisões aprovadas na conversa, mesmo antes de haver diff de código. Não presumir que atualizar o código, o plano da mudança ou a memória atualizou a documentação vigente.
+ - **Identificar os alvos cedo.** Durante levantamento e planejamento, localizar os documentos canônicos e seus consumidores pertinentes: requisitos/specs, arquitetura/SDD, ADRs, contratos/API/schema, estratégia e cenários de teste/TDD, runbooks, exemplos, instruções AGENTS e índices/links. Usar a organização do projeto, sem criar todas essas categorias por ritual. Para cada impacto, vincular documento/seção → regra anterior/nova ou divergência → ação → validação. Busca por termos e caminhos ajuda a localizar referências, mas não comprova cobertura sem revisão semântica.
+ - **Comunicar o compromisso concreto.** Ao identificar impacto relevante, informar uma vez: “Vou atualizar [documento/seção X] para refletir [regra Y], substituindo [regra Z quando houver], e conferir [referências/testes afetados].” Atualizar essa informação se o escopo mudar; no fechamento, relatar o que foi efetivamente reconciliado, validado e o que ficou pendente. Não usar “documentação atualizada” sem identificar os alvos e o conteúdo alterado.
+diff --git a/skills/project-documentation/SKILL.md b/skills/project-documentation/SKILL.md
+--- a/skills/project-documentation/SKILL.md
++++ b/skills/project-documentation/SKILL.md
+@@ -11,6 +11,7 @@
+ |---|---|---|
+ | Organizar ou localizar | De onde o leitor parte e qual seção realmente governa a regra? | [Fontes e navegação](references/fontes-e-navegacao.md) |
+ | Escrever ou atualizar | Mudou a regra, a implementação ou apenas sua descrição? | [Autoria por cenário](references/autoria-por-cenario.md) |
++| Esclarecer uma regra material | “Hoje acontece assim. É o que deveria acontecer? Em que caso muda a resposta?” | [Origem, decisão e prova](references/regras-materiais.md) |
+ | Verificar | Outro leitor chega à mesma conclusão e sabe seus limites? | [Validação documental](references/validacao-documental.md) |
+ 
+ Use apenas as referências pertinentes. No início da engenharia, identifique fontes e consumidores afetados; durante o trabalho, reconcilie as seções vigentes; antes de concluir, confronte decisão, candidato, documentação e evidências. Superpowers conduz, OpenSpec organiza a mudança quando aplicável e o bridge integra. Não duplicar o plano, a spec principal ou a lista de tarefas. A skill não ativa Accelerate, não exige OpenSpec para uma errata e não autoriza setup, commit, publicação ou acesso a dados privados.
+diff --git a/skills/project-documentation/references/regras-materiais.md b/skills/project-documentation/references/regras-materiais.md
+new file mode 100644
+--- /dev/null
++++ b/skills/project-documentation/references/regras-materiais.md
+@@ -0,0 +1,16 @@
++# Quando uma regra muda o resultado
++
++Parta da pergunta de quem usa ou implementa o projeto. Uma regra é material quando duas leituras mudariam o resultado, o limite de uma permissão ou o critério de aceite. Use a seção que já responde pela regra; sem OpenSpec, trabalhe com a documentação adotada pelo projeto, sem setup nem tracker.
++
++| Situação | O que esclarecer |
++|---|---|
++| Nova | Quem decidiu o comportamento pretendido e em que condições? Se ainda é proposta, diga o que falta decidir. |
++| Extraída | De qual código, teste, relato ou documento veio a leitura? Diga o que se observou e até onde. Repetição no legado não aprova uma regra. |
++| Alterada | Qual decisão substitui a anterior? Mostre uma entrada cujo resultado muda e outra próxima que continua sob a regra anterior, quando houver. |
++| Contestada | Identifique as fontes em conflito, o efeito da divergência e quem pode resolvê-la. Suspenda só a decisão e o trabalho que dela dependem. |
++
++Separe **origem** (fonte e observação), **decisão** (autoridade, estado e resultado pretendido) e **prova** (caso verificado, resultado e candidato examinado). Para regra transversal, mantenha uma seção canônica; encaminhe a ela cada consumidor e descreva localmente apenas o efeito próprio. Inclua exceções decididas que mudem o resultado, na proporção do risco; se nenhuma foi autorizada, não invente uma. Um delta OpenSpec descreve a mudança; sua redação ou aprovação não promove por si só a spec vigente.
++
++Na revisão, comece pela entrada natural do leitor, sem lhe indicar o destino. Ele encontra a regra e explica um caso contrastante? Duas implementações com resultados incompatíveis passariam pelos mesmos cenários? O plano inventa política para escolher entre elas? Se a resposta a qualquer uma das duas últimas perguntas for sim, volte à decisão ou ao cenário afetado antes de executar essa parte. Confira a prova no candidato a que se refere: se o conteúdo coberto mudou, reveja a evidência afetada; uma edição fora desse escopo não a invalida por si só. O bridge define a sintaxe de seu guard.
++
++**Controle editorial:** se a mudança só corrige um título, confira o sentido, links e âncoras afetados. Se houver leitor automático, confirme se ele depende do título. Preservados o contrato e o resultado, a correção termina aí, sem criar regra, cenário ou tarefa.

@@ -1,0 +1,10 @@
+{
+  "supersedes_only": "active_global.skills/project-documentation/SKILL.md in promocao.json",
+  "guard_candidate": "9b5cd53e1da589330649a2e5cb932a7c87bdb7401dbb229d605800786996ec0b",
+  "relative": "skills/project-documentation/SKILL.md",
+  "before": "d4f50c7d79ce9fe6421a1147ce9160821f38e93033e72de2e228a6604a31d021",
+  "after": "5bd0ce50dcfdac8e9b32b6f757140d9a6148d45c4e37d1191d922c5915450dbb",
+  "mode": 384,
+  "patch": "30d8849cac0fd16c6699b79bc15c3c2670557e73e4499497e44d5203ecc9109a",
+  "review": "Ramanujan: PASS documental"
+}

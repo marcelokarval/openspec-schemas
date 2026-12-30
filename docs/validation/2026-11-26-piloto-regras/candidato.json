@@ -1,0 +1,90 @@
+{
+  "docs/validation/2026-11-26-piloto-regras/global-guidance.patch": [
+    "2ac7488a19297c631d7c68e122a4d58d3a3a2a4fad75abec2fea0465cd90ef92",
+    436
+  ],
+  "superpowers-bridge/README.md": [
+    "4a0f38f7a5de78a0556e324cc12eb683a82115cd54a31cf12c311f9f9c59136b",
+    436
+  ],
+  "superpowers-bridge/README.zh-TW.md": [
+    "deda03cfb36270569bd2c949cca4fe5e3650ede334b63a7b8606778a23f63f52",
+    436
+  ],
+  "superpowers-bridge/VERSION": [
+    "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624",
+    436
+  ],
+  "superpowers-bridge/schema.yaml": [
+    "60fc47e105b02525c134e190f8dc551f399eeec9e4d64c4d92e22dde9e281c12",
+    436
+  ],
+  "superpowers-bridge/scripts/bridge_guard.py": [
+    "29d600da7f01cf79e44a36eadecddc8fc80830b0a3c9714de0cfc833f254e7bd",
+    436
+  ],
+  "superpowers-bridge/scripts/rule_contract.py": [
+    "8bef0103782827d52f4bdd62742d9e25873a79a68e6885618e049283a0a21b0b",
+    436
+  ],
+  "superpowers-bridge/scripts/task_dag.py": [
+    "cde4f8ff616d80ec7a4037d298da6740a33897184da5105030abfeb759f02584",
+    384
+  ],
+  "superpowers-bridge/source-versions.json": [
+    "a22d13b56accbdb4086cb58a80fae64c9d1b0f133dca08d455437584244802a3",
+    436
+  ],
+  "superpowers-bridge/templates/adopters/CLAUDE.md.fragment.md": [
+    "a0e4a1bebb75450d335fb0c9bf104568c98ee1e0e34fa8744e100013d0ebac2b",
+    436
+  ],
+  "superpowers-bridge/templates/adopters/CLAUDE.md.fragment.zh-TW.md": [
+    "1b00e9888e71e50fc6e50ec88ef756cecfba0d42f1574c6931a47161c96af4b6",
+    436
+  ],
+  "superpowers-bridge/templates/brainstorm.md": [
+    "e9b9d690c02151261983a92b0ccc37e2a6f7aa0aa32314989ddd6560de0f03b7",
+    436
+  ],
+  "superpowers-bridge/templates/design.md": [
+    "53b9eebb9056452b89eb7bdcad8a769b8d06a91801d7967ed1dd1b3a37a8ce24",
+    436
+  ],
+  "superpowers-bridge/templates/plan.md": [
+    "2fe860911bbbc1678f6b7ec975441d20b28a001dfa12722bd36c49a8daca8252",
+    436
+  ],
+  "superpowers-bridge/templates/proposal.md": [
+    "7cd000e9670798f361fc998fecde393cdd0635200d3bc13f4f220e2530a90182",
+    436
+  ],
+  "superpowers-bridge/templates/retrospective.md": [
+    "03c55d7477a75cbe8b91d10170c528f15a6467ffa188fe3a5033258c7b723a46",
+    436
+  ],
+  "superpowers-bridge/templates/spec.md": [
+    "ceed0cf908a6c638ff9fca41a3067f9828bacae2d771553ab45e5e82f49784b8",
+    436
+  ],
+  "superpowers-bridge/templates/tasks.md": [
+    "c4872fb9e6d8841725bedcbbb7136b772a79f2156ad7124cbcbdb87b4a9d8d50",
+    436
+  ],
+  "superpowers-bridge/templates/verify.md": [
+    "13d15c50cebe1225a1a2b936821e4f8116989312a069f70d547d3b2ac5e22c7c",
+    436
+  ],
+  "tests/test_bridge_guard.py": [
+    "67ce9303cfaac4390ce57ad60b46fd9e2ea412568448b5a2623fddbaa0a5f2f5",
+    436
+  ],
+  "tests/test_business_rules.py": [
+    "0ec0918695d8df75a0861f80538ca36661b856f5d3833fe83d5c9127ae72da2e",
+    436
+  ],
+  "tests/test_task_dag.py": [
+    "e148d8ac46cbb4526aeac960ae0e673bc7aa647be134105939bee317c26fe0ea",
+    384
+  ]
+}

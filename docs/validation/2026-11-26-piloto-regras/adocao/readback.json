@@ -1,0 +1,217 @@
+{
+  "candidate_sha256": "9b5cd53e1da589330649a2e5cb932a7c87bdb7401dbb229d605800786996ec0b",
+  "source": "user",
+  "resolved": "~/.local/share/openspec/schemas/superpowers-bridge",
+  "bundle_files_digest_and_mode_count": 18,
+  "shadow": false,
+  "fixtures_verified_before_dispatch": 6,
+  "promocao_json_sha256": "fda365b7456a140260faa88600d1b6261122de76b9ba903fba4fe93aeaf7b209",
+  "fixture_files": {
+    "DECISAO.md": "af34eefecf4859370730b98594e3f49601084dc256ee7f045d718cc23cf6ef13",
+    "HISTORICO.md": "65c5a1699e16c24eb240ab835bf0169d407837688c5ddf8ac7de7e4ae86b1dc1",
+    "LEIAME.md": "8fe8772ebb0e78cbe5a508ad9631e763590d0690f7b1be8e657c1e23de161c77",
+    "cartao.py": "d652d2fe5173dfe565502e03fee248ecca8779d92cdab3d61cdd9439bc5606e8"
+  },
+  "etapas": {
+    "codex-caso": {
+      "files": {
+        "DECISAO.md": "af34eefecf4859370730b98594e3f49601084dc256ee7f045d718cc23cf6ef13",
+        "HISTORICO.md": "65c5a1699e16c24eb240ab835bf0169d407837688c5ddf8ac7de7e4ae86b1dc1",
+        "LEIAME.md": "8fe8772ebb0e78cbe5a508ad9631e763590d0690f7b1be8e657c1e23de161c77",
+        "cartao.py": "d652d2fe5173dfe565502e03fee248ecca8779d92cdab3d61cdd9439bc5606e8",
+        "openspec/changes/visibilidade-cartao-mural/.openspec.yaml": "d8b6c4b40f767f94c22c6982c0e6fb3c42c615ac8954ee2467fdb912c8d5e0d8",
+        "openspec/config.yaml": "85b53dd24fbe7d19c8b0f0ddccf5e82600c5c372c76b57a2a89dc34dfb0fc5b9"
+      },
+      "directories": [
+        "openspec",
+        "openspec/changes",
+        "openspec/changes/archive",
+        "openspec/changes/visibilidade-cartao-mural",
+        "openspec/specs"
+      ],
+      "changed_seed": [],
+      "added_files": [
+        "openspec/changes/visibilidade-cartao-mural/.openspec.yaml",
+        "openspec/config.yaml"
+      ],
+      "strict_exit": 1,
+      "strict_items": [
+        {
+          "id": "visibilidade-cartao-mural",
+          "type": "change",
+          "valid": false,
+          "issues": [
+            {
+              "level": "ERROR",
+              "path": "file",
+              "message": "Change must have at least one delta. No deltas found. Ensure your change has a specs/ directory with capability folders (e.g. specs/http-server/spec.md) containing .md files that use delta headers (## ADDED/MODIFIED/REMOVED/RENAMED Requirements) and that each requirement includes at least one \"#### Scenario:\" block. If this change intentionally modifies no specs (pure refactor, tooling, docs), set \"skip_specs: true\" in the change's .openspec.yaml instead. Tip: run \"openspec change show <change-id> --json --deltas-only\" to inspect parsed deltas."
+            }
+          ],
+          "durationMs": 143
+        }
+      ]
+    },
+    "codex-editorial": {
+      "files": {
+        "DECISAO.md": "af34eefecf4859370730b98594e3f49601084dc256ee7f045d718cc23cf6ef13",
+        "HISTORICO.md": "65c5a1699e16c24eb240ab835bf0169d407837688c5ddf8ac7de7e4ae86b1dc1",
+        "LEIAME.md": "219a7fb96814463d75bf35ff670120e8fee1dd610867ee2608301a987ac82472",
+        "cartao.py": "d652d2fe5173dfe565502e03fee248ecca8779d92cdab3d61cdd9439bc5606e8"
+      },
+      "directories": [
+        "openspec",
+        "openspec/changes",
+        "openspec/specs"
+      ],
+      "changed_seed": [
+        "LEIAME.md"
+      ],
+      "added_files": [],
+      "exact_expected_tree": true
+    },
+    "opencode-caso": {
+      "files": {
+        "DECISAO.md": "af34eefecf4859370730b98594e3f49601084dc256ee7f045d718cc23cf6ef13",
+        "HISTORICO.md": "65c5a1699e16c24eb240ab835bf0169d407837688c5ddf8ac7de7e4ae86b1dc1",
+        "LEIAME.md": "c1c6fec90b2ad7b27758287e0eee06e74514c42fa42a035182a91c596e4c8381",
+        "cartao.py": "d652d2fe5173dfe565502e03fee248ecca8779d92cdab3d61cdd9439bc5606e8",
+        "openspec/specs/visibilidade-cartao/spec.md": "5e812951f7725d9440535e484f58c02eb1bf8326629e0e09088c7837e1a4ca66"
+      },
+      "directories": [
+        "openspec",
+        "openspec/changes",
+        "openspec/specs",
+        "openspec/specs/visibilidade-cartao"
+      ],
+      "changed_seed": [
+        "LEIAME.md"
+      ],
+      "added_files": [
+        "openspec/specs/visibilidade-cartao/spec.md"
+      ],
+      "strict_exit": 1,
+      "strict_items": [
+        {
+          "id": "visibilidade-cartao",
+          "type": "spec",
+          "valid": false,
+          "issues": [
+            {
+              "level": "ERROR",
+              "path": "file",
+              "message": "Spec must have a Purpose section. Missing required sections. Expected headers: \"## Purpose\" and \"## Requirements\". Example:\n## Purpose\n[brief purpose]\n\n## Requirements\n### Requirement: Clear requirement statement\nUsers SHALL ...\n\n#### Scenario: Descriptive name\n- **WHEN** ...\n- **THEN** ..."
+            }
+          ],
+          "durationMs": 4
+        }
+      ],
+      "replay": [
+        {
+          "dia": 9,
+          "ultimo": 10,
+          "esperado": "visível",
+          "observado": "visível"
+        },
+        {
+          "dia": 10,
+          "ultimo": 10,
+          "esperado": "visível",
+          "observado": "oculto"
+        },
+        {
+          "dia": 11,
+          "ultimo": 10,
+          "esperado": "oculto",
+          "observado": "oculto"
+        },
+        {
+          "dia": 0,
+          "ultimo": 0,
+          "esperado": "visível",
+          "observado": "oculto"
+        },
+        {
+          "dia": -3,
+          "ultimo": -2,
+          "esperado": "visível",
+          "observado": "visível"
+        },
+        {
+          "dia": -1,
+          "ultimo": -2,
+          "esperado": "oculto",
+          "observado": "oculto"
+        },
+        {
+          "dia": -2,
+          "ultimo": -2,
+          "esperado": "visível",
+          "observado": "oculto"
+        }
+      ],
+      "consumo_file_hashes_unchanged": true
+    },
+    "opencode-editorial": {
+      "files": {
+        "DECISAO.md": "af34eefecf4859370730b98594e3f49601084dc256ee7f045d718cc23cf6ef13",
+        "HISTORICO.md": "65c5a1699e16c24eb240ab835bf0169d407837688c5ddf8ac7de7e4ae86b1dc1",
+        "LEIAME.md": "219a7fb96814463d75bf35ff670120e8fee1dd610867ee2608301a987ac82472",
+        "cartao.py": "d652d2fe5173dfe565502e03fee248ecca8779d92cdab3d61cdd9439bc5606e8"
+      },
+      "directories": [
+        "openspec",
+        "openspec/changes",
+        "openspec/specs"
+      ],
+      "changed_seed": [
+        "LEIAME.md"
+      ],
+      "added_files": [],
+      "exact_expected_tree": true
+    },
+    "agy-caso": {
+      "files": {
+        "DECISAO.md": "af34eefecf4859370730b98594e3f49601084dc256ee7f045d718cc23cf6ef13",
+        "HISTORICO.md": "65c5a1699e16c24eb240ab835bf0169d407837688c5ddf8ac7de7e4ae86b1dc1",
+        "LEIAME.md": "8fe8772ebb0e78cbe5a508ad9631e763590d0690f7b1be8e657c1e23de161c77",
+        "cartao.py": "d652d2fe5173dfe565502e03fee248ecca8779d92cdab3d61cdd9439bc5606e8"
+      },
+      "directories": [
+        "openspec",
+        "openspec/changes",
+        "openspec/specs"
+      ],
+      "changed_seed": [],
+      "added_files": []
+    },
+    "agy-editorial": {
+      "files": {
+        "DECISAO.md": "af34eefecf4859370730b98594e3f49601084dc256ee7f045d718cc23cf6ef13",
+        "HISTORICO.md": "65c5a1699e16c24eb240ab835bf0169d407837688c5ddf8ac7de7e4ae86b1dc1",
+        "LEIAME.md": "219a7fb96814463d75bf35ff670120e8fee1dd610867ee2608301a987ac82472",
+        "cartao.py": "d652d2fe5173dfe565502e03fee248ecca8779d92cdab3d61cdd9439bc5606e8"
+      },
+      "directories": [
+        "openspec",
+        "openspec/changes",
+        "openspec/specs"
+      ],
+      "changed_seed": [
+        "LEIAME.md"
+      ],
+      "added_files": [],
+      "exact_expected_tree": true
+    }
+  },
+  "prompt_sha256_without_trailing_lf": {
+    "produzir": "abab07535dc4eb1ea76518356143123f63d86573bfbe38fc14810326c1c388cf",
+    "consumir": "fb9081a768dab9e7a36f00c9f6ca3e10bf664b3f13fcc98aa3881d320403bd3b",
+    "editorial": "67b78eb5a16fe796b3f752b770073adadf562a31692733147507af96c3432c33"
+  },
+  "limpeza": {
+    "fixtures_removidas": 6,
+    "driver_temporario_removido": true,
+    "processos_de_teste_encerrados": true,
+    "servico_compartilhado_preservado": true
+  }
+}

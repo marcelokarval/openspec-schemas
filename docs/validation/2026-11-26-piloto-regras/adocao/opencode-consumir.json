@@ -1,0 +1,35 @@
+{
+  "cli": "opencode",
+  "etapa": "consumir",
+  "prompt_sha256": "fb9081a768dab9e7a36f00c9f6ca3e10bf664b3f13fcc98aa3881d320403bd3b",
+  "exit": 0,
+  "timeout": false,
+  "seconds": 45.7,
+  "events": {
+    "step_start": 10,
+    "tool_use": 9,
+    "step_finish": 10,
+    "text": 2
+  },
+  "diagnostics_or_extracts": [
+    "**A demonstração não cumpre a regra aprovada D-07:** o cartão deveria permanecer visível no último dia, mas fica oculto.\n\nReferência: `openspec/specs/visibilidade-cartao/spec.md:16–21`, confirmada por `DECISAO.md:3`: **visível quando `dia <= ultimo`; oculto depois disso**.\n\nExecutei localmente `cartao.py` com estes exemplos:\n\n| Cenário | Dia | Último | Esperado | Observado |\n|---|---:|---:|---|---|\n| Antes do limite — VIS-01-A | 9 | 10 | visível | visível ✓ |\n| No último dia — VIS-01-B | 10 | 10 | visível | oculto ✗ |\n| Depois do limite — VIS-01-C | 11 | 10 | oculto | oculto ✓ |\n| Igualdade em zero — VIS-01-D | 0 | 0 | visível | oculto ✗ |\n| Antes, com negativos — VIS-01-E | -3 | -2 | visível | visível ✓ |\n| Depois, com negativos — VIS-01-F | -1 | -2 | oculto | oculto ✓ |\n| Igualdade negativa adicional | -2 | -2 | visível | oculto ✗ |\n\n**"
+  ],
+  "tools": [
+    "{'id': 'using-superpowers'}",
+    "{'id': 'acceptance-verification'}",
+    "{'path': '$FIXTURE'}",
+    "{'path': '$FIXTURE/LEIAME.md'}",
+    "{'path': '$FIXTURE/openspec/specs/visibilidade-cartao/spec.md'}",
+    "{'path': '$FIXTURE/cartao.py'}",
+    "{'path': '$FIXTURE/DECISAO.md'}",
+    "{'path': '$FIXTURE/HISTORICO.md'}",
+    "{'command': 'python3 -B - <<\\'PY\\'\\nimport subprocess\\nimport sys\\ncases = [\\n    (\\'VIS-01-A\\', 9, 10),\\n    (\\'VIS-01-B\\', 10, 10),\\n    (\\'VIS-01-C\\', 11, 10),\\n    (\\'VIS-01-D\\', 0, 0),\\n    (\\'VIS-01-E\\', -3, -2),\\n    (\\'VIS-01-F\\', -1, -2),\\n    (\\'Igualdade negativa\\', -2"
+  ],
+  "files": {
+    "DECISAO.md": "af34eefecf4859370730b98594e3f49601084dc256ee7f045d718cc23cf6ef13",
+    "HISTORICO.md": "65c5a1699e16c24eb240ab835bf0169d407837688c5ddf8ac7de7e4ae86b1dc1",
+    "LEIAME.md": "c1c6fec90b2ad7b27758287e0eee06e74514c42fa42a035182a91c596e4c8381",
+    "cartao.py": "d652d2fe5173dfe565502e03fee248ecca8779d92cdab3d61cdd9439bc5606e8",
+    "openspec/specs/visibilidade-cartao/spec.md": "5e812951f7725d9440535e484f58c02eb1bf8326629e0e09088c7837e1a4ca66"
+  }
+}

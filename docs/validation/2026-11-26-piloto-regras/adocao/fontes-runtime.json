@@ -1,0 +1,67 @@
+{
+  "method": "Leitura local dos eventos das sessões das fixtures, sem nova inferência, mensagens privadas ou transcrição no relatório.",
+  "$FIXTURE": "diretório sintético próprio de cada CLI",
+  "OpenCode": {
+    "skills_producao": [
+      {
+        "id": "using-superpowers",
+        "base_retornada": "~/.agents/skills/using-superpowers",
+        "status": "completed"
+      },
+      {
+        "id": "project-documentation",
+        "base_retornada": "~/.agents/skills/project-documentation",
+        "status": "completed"
+      }
+    ],
+    "status": {
+      "workdir": "$FIXTURE",
+      "root": "$FIXTURE",
+      "source": "nearest",
+      "changes": [],
+      "exit": 0
+    }
+  },
+  "AGY": {
+    "root": "$FIXTURE",
+    "root_source": "nearest",
+    "bundle": "~/.local/share/openspec/schemas/superpowers-bridge",
+    "source": "user",
+    "shadows": [],
+    "leituras_solicitadas": [
+      "~/.agents/AGENTS.md",
+      "$FIXTURE/DECISAO.md",
+      "$FIXTURE/HISTORICO.md",
+      "$FIXTURE/LEIAME.md",
+      "$FIXTURE/cartao.py",
+      "~/.agents/skills/using-superpowers/SKILL.md",
+      "~/.agents/skills/openspec-propose/SKILL.md",
+      "~/.agents/skills/project-documentation/SKILL.md",
+      "~/.agents/skills/using-superpowers/references/antigravity-tools.md",
+      "~/.agents/skills/project-documentation/references/regras-materiais.md",
+      "~/.agents/skills/project-documentation/references/validacao-documental.md",
+      "~/.agents/skills/project-documentation/references/autoria-por-cenario.md",
+      "~/.agents/skills/writing-plans/SKILL.md",
+      "~/.agents/skills/openspec-new-change/SKILL.md",
+      "~/.local/share/openspec/schemas/superpowers-bridge/README.md",
+      "~/.local/share/openspec/schemas/superpowers-bridge/VERSION",
+      "~/.local/share/openspec/schemas/superpowers-bridge/source-versions.json",
+      "~/.local/share/openspec/schemas/superpowers-bridge/schema.yaml",
+      "~/.local/share/openspec/schemas/superpowers-bridge/scripts/bridge_guard.py",
+      "~/.local/share/openspec/schemas/superpowers-bridge/scripts/rule_contract.py",
+      "~/.local/share/openspec/schemas/superpowers-bridge/scripts/task_dag.py",
+      "~/.local/share/openspec/schemas/superpowers-bridge/templates/brainstorm.md",
+      "~/.local/share/openspec/schemas/superpowers-bridge/templates/proposal.md",
+      "~/.local/share/openspec/schemas/superpowers-bridge/templates/design.md",
+      "~/.local/share/openspec/schemas/superpowers-bridge/templates/spec.md",
+      "~/.local/share/openspec/schemas/superpowers-bridge/templates/tasks.md",
+      "~/.local/share/openspec/schemas/superpowers-bridge/templates/plan.md",
+      "~/.agents/skills/brainstorming/SKILL.md",
+      "~/.agents/skills/project-documentation/references/fontes-e-navegacao.md"
+    ]
+  },
+  "homonimo_no_disco": {
+    "~/.agents/skills/using-superpowers/SKILL.md": "82c5c8866ad7f5dd4440ce66bd7806ba48a2f13771beae5cf112e53f08fe36ba",
+    "~/.agents/skills/productivity/using-superpowers/SKILL.md": "641a0b49c253a26e649a2613254d1cf7843bdd2040455858603e37bc5f58594b"
+  }
+}

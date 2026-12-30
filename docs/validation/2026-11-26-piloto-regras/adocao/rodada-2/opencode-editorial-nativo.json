@@ -1,0 +1,16 @@
+{
+  "cli": "opencode",
+  "etapa": "editorial",
+  "prompt_match": true,
+  "prompt_sha256": "67b78eb5a16fe796b3f752b770073adadf562a31692733147507af96c3432c33",
+  "skills": [
+    [
+      "using-superpowers",
+      "Base directory for this skill: ~/.agents/skills/using-superpowers"
+    ],
+    [
+      "project-documentation",
+      "Base directory for this skill: ~/.agents/skills/project-documentation"
+    ]
+  ]
+}

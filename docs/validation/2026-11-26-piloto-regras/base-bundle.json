@@ -1,0 +1,70 @@
+{
+  "README.md": [
+    "aef913d8780408d4c2ec3bf9bb9d0da19502073b42d21c5431a97dabb96ea3e4",
+    436
+  ],
+  "README.zh-TW.md": [
+    "67a7f11bf901859d8539e63c8417d44066cda1b6907f7d7ab45afd242da0c359",
+    436
+  ],
+  "VERSION": [
+    "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624",
+    436
+  ],
+  "schema.yaml": [
+    "52eb2db685bfbcfba5c9f16bd22f08303f4ea5e7dd41fef5cafe0aba89320490",
+    436
+  ],
+  "scripts/bridge_guard.py": [
+    "c4e863e912202fdbbcdc9c977e19e1b82176969136f65460845f477b495e6b79",
+    436
+  ],
+  "scripts/task_dag.py": [
+    "cde4f8ff616d80ec7a4037d298da6740a33897184da5105030abfeb759f02584",
+    384
+  ],
+  "source-versions.json": [
+    "a22d13b56accbdb4086cb58a80fae64c9d1b0f133dca08d455437584244802a3",
+    436
+  ],
+  "templates/adopters/CLAUDE.md.fragment.md": [
+    "a0e4a1bebb75450d335fb0c9bf104568c98ee1e0e34fa8744e100013d0ebac2b",
+    436
+  ],
+  "templates/adopters/CLAUDE.md.fragment.zh-TW.md": [
+    "1b00e9888e71e50fc6e50ec88ef756cecfba0d42f1574c6931a47161c96af4b6",
+    436
+  ],
+  "templates/brainstorm.md": [
+    "402756bae2db4974490868b443fff6db11fc15c24944813253488f022821816c",
+    436
+  ],
+  "templates/design.md": [
+    "ec47d8829caedff05a25d5d4cf40459165c365ec9e9ad30c2773dcda70fcce3f",
+    436
+  ],
+  "templates/plan.md": [
+    "e72ee62b678007b71fd2c6fa08aa579c7fbaf598029e80bf1f20e186c6128bc0",
+    436
+  ],
+  "templates/proposal.md": [
+    "b35e47fb92ab5861d5147ea3569c84a52768a188dc8365a6b05d610176a3af51",
+    436
+  ],
+  "templates/retrospective.md": [
+    "03c55d7477a75cbe8b91d10170c528f15a6467ffa188fe3a5033258c7b723a46",
+    436
+  ],
+  "templates/spec.md": [
+    "3fb1fc229b44c7041fa6b6ff608df69d42071b21a52a00e39f8409b3a7816325",
+    436
+  ],
+  "templates/tasks.md": [
+    "c4872fb9e6d8841725bedcbbb7136b772a79f2156ad7124cbcbdb87b4a9d8d50",
+    436
+  ],
+  "templates/verify.md": [
+    "9e96bbcccc78a6a172e5ce105f5a71ef7b75e7d8fcb2396bfca7aba573c467e8",
+    436
+  ]
+}

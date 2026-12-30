@@ -1,0 +1,21 @@
+{
+  "steps": {
+    "specs": {
+      "required_text_seen": "Scenario ID:",
+      "schemaName": "superpowers-bridge",
+      "instruction_sha256": "7c0e36b4a4bb7cca79375c714629c953e06d42b5ca1c229ef3f27accef1c849c"
+    },
+    "plan": {
+      "required_text_seen": "Rule scenario",
+      "schemaName": "superpowers-bridge",
+      "instruction_sha256": "8b42a1ee1e91e4527b9c2945813276ccc744c55fa9b4a74d576bd27f3613d6d3"
+    },
+    "verify": {
+      "required_text_seen": "policy_test",
+      "schemaName": "superpowers-bridge",
+      "instruction_sha256": "a8ca8af13af7d5f146f9a393e35caf5a70aec102ae3d6bd99708fba90776d82f"
+    }
+  },
+  "root": "fixture descartavel, sem schema de projeto",
+  "consumer": "OpenSpec CLI 2.0.0, origem user; sem LLM"
+}

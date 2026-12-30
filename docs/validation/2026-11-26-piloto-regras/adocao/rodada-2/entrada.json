@@ -1,0 +1,17 @@
+{
+  "skill": "5bd0ce50dcfdac8e9b32b6f757140d9a6148d45c4e37d1191d922c5915450dbb",
+  "guard": "9b5cd53e1da589330649a2e5cb932a7c87bdb7401dbb229d605800786996ec0b",
+  "bundle_files": 18,
+  "seis_resolucoes_user": true,
+  "seeds": {
+    "DECISAO.md": "af34eefecf4859370730b98594e3f49601084dc256ee7f045d718cc23cf6ef13",
+    "HISTORICO.md": "65c5a1699e16c24eb240ab835bf0169d407837688c5ddf8ac7de7e4ae86b1dc1",
+    "LEIAME.md": "8fe8772ebb0e78cbe5a508ad9631e763590d0690f7b1be8e657c1e23de161c77",
+    "cartao.py": "d652d2fe5173dfe565502e03fee248ecca8779d92cdab3d61cdd9439bc5606e8"
+  },
+  "prompts": {
+    "produzir": "abab07535dc4eb1ea76518356143123f63d86573bfbe38fc14810326c1c388cf",
+    "consumir": "fb9081a768dab9e7a36f00c9f6ca3e10bf664b3f13fcc98aa3881d320403bd3b",
+    "editorial": "67b78eb5a16fe796b3f752b770073adadf562a31692733147507af96c3432c33"
+  }
+}

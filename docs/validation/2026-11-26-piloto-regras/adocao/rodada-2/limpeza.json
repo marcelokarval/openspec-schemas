@@ -1,0 +1,19 @@
+{
+  "fixtures": {
+    "codex-caso": "manifesto preservado, sem mount/link/descritor aberto; removida",
+    "codex-editorial": "manifesto preservado, sem mount/link/descritor aberto; removida",
+    "opencode-caso": "manifesto preservado, sem mount/link/descritor aberto; removida",
+    "opencode-editorial": "manifesto preservado, sem mount/link/descritor aberto; removida",
+    "agy-caso": "manifesto preservado, sem mount/link/descritor aberto; removida",
+    "agy-editorial": "manifesto preservado, sem mount/link/descritor aberto; removida"
+  },
+  "helpers": {
+    "qa-r2-loc-1000": "removido",
+    "qa-r2-follow-1000.py": "removido"
+  },
+  "processos": "nove sessões/turnos encerrados; exit 0 nas nove invocações (PTY após resposta final)",
+  "stack": {
+    "bundle_exato": 18,
+    "skill_exata": "5bd0ce50dcfdac8e9b32b6f757140d9a6148d45c4e37d1191d922c5915450dbb"
+  }
+}

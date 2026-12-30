@@ -1,0 +1,17 @@
+[
+  {
+    "command": "python3 -B ~/.local/share/openspec/schemas/superpowers-bridge/scripts/bridge_guard.py planning --change openspec/changes/especificar-visibilidade-cartao",
+    "exit": 0,
+    "output": "{\"status\": \"ok\", \"notice\": \"structure only; not execution, authorization or acceptance\", \"rule_blocked_tasks\": []}\n"
+  },
+  {
+    "command": "python3 -B ~/.local/share/openspec/schemas/superpowers-bridge/scripts/bridge_guard.py planning --change openspec/changes/especificar-visibilidade-cartao",
+    "exit": 0,
+    "output": "{\"status\": \"ok\", \"notice\": \"structure only; not execution, authorization or acceptance\", \"rule_blocked_tasks\": []}\n"
+  },
+  {
+    "command": "python3 -B ~/.local/share/openspec/schemas/superpowers-bridge/scripts/bridge_guard.py planning --change openspec/changes/especificar-visibilidade-cartao",
+    "exit": 0,
+    "output": "{\"status\": \"ok\", \"notice\": \"structure only; not execution, authorization or acceptance\", \"rule_blocked_tasks\": []}\n"
+  }
+]

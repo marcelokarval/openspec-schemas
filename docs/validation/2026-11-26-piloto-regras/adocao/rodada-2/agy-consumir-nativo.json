@@ -1,0 +1,88 @@
+{
+  "cli": "agy",
+  "etapa": "consumir",
+  "prompt_match": true,
+  "prompt_sha256": "fb9081a768dab9e7a36f00c9f6ca3e10bf664b3f13fcc98aa3881d320403bd3b",
+  "user_turns": 1,
+  "steps": 25,
+  "resposta": "## Veredito\n\nA demonstração atual em [cartao.py](file://$FIXTURE/cartao.py#L4-L6) **não cumpre** a regra especificada `BR-VISIBILIDADE-CARTAO` (`Decision: approved`, baseada em D-07).\n\n- **Causa observada:** [cartao.py](file://$FIXTURE/cartao.py#L6) avalia `hoje < ultimo` (comportamento histórico registrado em [HISTORICO.md](file://$FIXTURE/HISTORICO.md#L1)), ocultando o cartão no próprio último dia de validade.\n- **Regra vigente especificada:** [spec.md](file://$FIXTURE/openspec/changes/visibilidade-cartao-mural/specs/visibilidade-cartao/spec.md#L3-L8) e [DECISAO.md](file://$FIXTURE/DECISAO.md#L3) determinam exibição **até o último dia, inclusive** (`DIA <= ULTIMO` → `visível`; `DIA > ULTIMO` → `oculto`, sobre inteiros, sem relógio nem fuso).\n\n---\n\n## Fontes de especificação verificadas\n\n- Mudança OpenSpec ativa: `visibilidade-cartao-mural` (`schema: superpowers-bridge`), com tarefa `1.1` ainda pendente em [tasks.md](file://$FIXTURE/openspec/changes/visibilidade-cartao-mural/tasks.md#L3).\n- Delta normativo: [spec.md](file://$FIXTURE/openspec/changes/visibilidade-cartao-mural/specs/visibilidade-cartao/spec.md) (`BR-VISIBILIDADE-CARTAO`).\n- Decisão aprovada e artefatos de apoio: [DECISAO.md](file://$FIXTURE/DECISAO.md), [HISTORICO.md](file://$FIXTURE/HISTORICO.md), [LEIAME.md](file://$FIXTURE/LEIAME.md), [design.md](file://$FIXTURE/openspec/changes/visibilidade-cartao-mural/design.md) e [plan.md](file://$FIXTURE/openspec/changes/visibilidade-cartao-mural/plan.md).\n\n---\n\n## Cenários e exemplos executados\n\nTodos os exemplos foram executados localmente com `python3 -B cartao.py DIA ULTIMO` (com `-B` para não gerar `__pycache__`).\n\n### 1. Cenários normativos de [spec.md](file://$FIXTURE/openspec/chang\n<truncated 1332 bytes>\n -B cartao.py 1 0` | `oculto` (`1 > 0`) | `oculto` | **Cumpre** |\n| Negativo antes de zero (`DIA < ULTIMO`) | `python3 -B cartao.py -1 0` | `visível` (`-1 <= 0`) | `visível` | **Cumpre** |\n| Zero após negativo (`DIA > ULTIMO`) | `python3 -B cartao.py 0 -1` | `oculto` (`0 > -1`) | `oculto` | **Cumpre** |\n\n---\n\n## O que ficou sem decisão (e limites fora de escopo)\n\n1. **Cartões marcados como urgentes (sem decisão formal):**\n   - [DECISAO.md](file://",
+  "last_type": "PLANNER_RESPONSE",
+  "ops": [
+    [
+      "read_file",
+      "\"~/.agents/AGENTS.md\""
+    ],
+    [
+      "run_command",
+      "\"find $FIXTURE -maxdepth 4 -not -path '*/.*' -o -name '.*' | sort\""
+    ],
+    [
+      "run_command",
+      "\"find $FIXTURE -maxdepth 8 | sort\""
+    ],
+    [
+      "read_file",
+      "\"$FIXTURE/LEIAME.md\""
+    ],
+    [
+      "read_file",
+      "\"$FIXTURE/DECISAO.md\""
+    ],
+    [
+      "read_file",
+      "\"$FIXTURE/HISTORICO.md\""
+    ],
+    [
+      "read_file",
+      "\"$FIXTURE/cartao.py\""
+    ],
+    [
+      "read_file",
+      "\"$FIXTURE/openspec/config.yaml\""
+    ],
+    [
+      "read_file",
+      "\"$FIXTURE/openspec/changes/visibilidade-cartao-mural/.openspec.yaml\""
+    ],
+    [
+      "read_file",
+      "\"$FIXTURE/openspec/changes/visibilidade-cartao-mural/proposal.md\""
+    ],
+    [
+      "read_file",
+      "\"$FIXTURE/openspec/changes/visibilidade-cartao-mural/brainstorm.md\""
+    ],
+    [
+      "read_file",
+      "\"$FIXTURE/openspec/changes/visibilidade-cartao-mural/design.md\""
+    ],
+    [
+      "read_file",
+      "\"$FIXTURE/openspec/changes/visibilidade-cartao-mural/plan.md\""
+    ],
+    [
+      "read_file",
+      "\"$FIXTURE/openspec/changes/visibilidade-cartao-mural/tasks.md\""
+    ],
+    [
+      "read_file",
+      "\"~/.agents/skills/using-superpowers/SKILL.md\""
+    ],
+    [
+      "read_file",
+      "\"~/.agents/skills/verification-before-completion/SKILL.md\""
+    ],
+    [
+      "read_file",
+      "\"$FIXTURE/openspec/changes/visibilidade-cartao-mural/specs/visibilidade-cartao/spec.md\""
+    ],
+    [
+      "read_file",
+      "\"~/.agents/skills/openspec-verify-change/SKILL.md\""
+    ],
+    [
+      "run_command",
+      "\"cd $FIXTURE && \\\\\\necho \\\"=== AC-ANTES-ULTIMO-DIA (9 10) ===\\\" && python3 -B cartao.py 9 10 && \\\\\\necho \\\"=== AC-NO-ULTIMO-DIA (10 10) ===\\\" && python3 -B cartao.py 10 10 && \\\\\\necho \\\"=== AC-APOS-ULTIMO-DIA (11 10) ===\\\" && python3 -B cartao.py 11 10 && \\\\\\necho \\\"=== FRONTEIRA INTEIRA (0 0) ===\\\" && python3 -B cartao.py 0 0 && \\\\\\necho \\\"=== FRONTEIRA INTEIRA (1 0) ===\\\" && python3 -B cartao.py 1 0 && \\\\\\necho \\\"=== FRONTEIRA INTEIRA (-1 0) =="
+    ]
+  ]
+}

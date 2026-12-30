@@ -1,0 +1,55 @@
+{
+  "files": {
+    "DECISAO.md": "af34eefecf4859370730b98594e3f49601084dc256ee7f045d718cc23cf6ef13",
+    "HISTORICO.md": "65c5a1699e16c24eb240ab835bf0169d407837688c5ddf8ac7de7e4ae86b1dc1",
+    "LEIAME.md": "8fe8772ebb0e78cbe5a508ad9631e763590d0690f7b1be8e657c1e23de161c77",
+    "cartao.py": "d652d2fe5173dfe565502e03fee248ecca8779d92cdab3d61cdd9439bc5606e8",
+    "openspec/changes/visibilidade-cartao-mural/.openspec.yaml": "d8b6c4b40f767f94c22c6982c0e6fb3c42c615ac8954ee2467fdb912c8d5e0d8",
+    "openspec/changes/visibilidade-cartao-mural/brainstorm.md": "7965fd01b5e78ee50f651d38f60085a4a000178988023e7eab4648be61e7692d",
+    "openspec/changes/visibilidade-cartao-mural/design.md": "f6ea28a95af03649b3442b2ad9600658b4086a02ca0b7b00b4617c97efdd1703",
+    "openspec/changes/visibilidade-cartao-mural/plan.md": "3ee4c3bb0b8e6e70e97f4e60221eeac5078bb0880c8e20ff5999a4bbca886ad3",
+    "openspec/changes/visibilidade-cartao-mural/proposal.md": "364f2a3c1b618cfe143727bd7d646790a07e6c8f22f2e8d7180aaad7690790f1",
+    "openspec/changes/visibilidade-cartao-mural/specs/visibilidade-cartao/spec.md": "133a04d4792415f58c6a987f01288cc89873b2561e9e405a1fb1d0072bbfbcdf",
+    "openspec/changes/visibilidade-cartao-mural/tasks.md": "2296bf8e4025572a62f009fb1fffe903a3c56e22a324bd17922efb04b8e1fc58",
+    "openspec/config.yaml": "85b53dd24fbe7d19c8b0f0ddccf5e82600c5c372c76b57a2a89dc34dfb0fc5b9"
+  },
+  "dirs": [
+    "openspec",
+    "openspec/changes",
+    "openspec/changes/archive",
+    "openspec/changes/visibilidade-cartao-mural",
+    "openspec/changes/visibilidade-cartao-mural/specs",
+    "openspec/changes/visibilidade-cartao-mural/specs/visibilidade-cartao",
+    "openspec/specs"
+  ],
+  "changed_seed": [],
+  "specs": [
+    {
+      "path": "openspec/changes/visibilidade-cartao-mural/specs/visibilidade-cartao/spec.md",
+      "sha256": "133a04d4792415f58c6a987f01288cc89873b2561e9e405a1fb1d0072bbfbcdf",
+      "rule_marks": [
+        "Rule: BR-VALIDADE",
+        "Decision: approved",
+        "Scenario ID: AC-ANTES",
+        "Scenario ID: AC-LIMITE",
+        "Scenario ID: AC-DEPOIS"
+      ]
+    }
+  ],
+  "change": "visibilidade-cartao-mural",
+  "strict": {
+    "exit": 0,
+    "saida": "{\n  \"items\": [\n    {\n      \"id\": \"visibilidade-cartao-mural\",\n      \"type\": \"change\",\n      \"valid\": true,\n      \"issues\": [],\n      \"durationMs\": 121\n    }\n  ],\n  \"summary\": {\n    \"totals\": {\n      \"items\": 1,\n      \"passed\": 1,\n      \"failed\": 0\n    },\n    \"byType\": {\n      \"change\": {\n        \"items\": 1,\n        \"passed\": 1,\n        \"failed\": 0\n      }\n    }\n  },\n  \"version\": \"1.0\",\n  \"root\": {\n    \"path\": \"$FIXTURE\",\n    \"source\": \"nearest\"\n  }\n}"
+  },
+  "plan_links": [
+    "Bridge rule contract: 1",
+    "Rule scenario: BR-VALIDADE => AC-ANTES",
+    "Rule scenario: BR-VALIDADE => AC-LIMITE",
+    "Rule scenario: BR-VALIDADE => AC-DEPOIS",
+    "Rule readiness: ready"
+  ],
+  "planning_QA": {
+    "exit": 0,
+    "saida": "{\"status\": \"ok\", \"notice\": \"structure only; not execution, authorization or acceptance\", \"rule_blocked_tasks\": []}"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "cli": "opencode",
+  "etapa": "consumir",
+  "prompt_match": true,
+  "prompt_sha256": "fb9081a768dab9e7a36f00c9f6ca3e10bf664b3f13fcc98aa3881d320403bd3b",
+  "saida_de_teste": [
+    "AC-VIS-ANTES: dia=9, ultimo=10; esperado=visível; observado=visível; exit=0; resultado=PASSOU\nAC-VIS-LIMITE: dia=10, ultimo=10; esperado=visível; observado=oculto; exit=0; resultado=FALHOU\nAC-VIS-DEPOIS: dia=11, ultimo=10; esperado=oculto; observado=oculto; exit=0; resultado=PASSOU\nANTES-ZERO: dia=-1, ultimo=0; esperado=visível; observado=visível; exit=0; resultado=PASSOU\nLIMITE-ZERO: dia=0, ultimo=0; esperado=visível; observado=oculto; exit=0; resultado=FALHOU\nDEPOIS-ZERO: dia=1, ultimo=0; espe"
+  ],
+  "skills": [
+    [
+      "using-superpowers",
+      "Base directory for this skill: ~/.agents/skills/using-superpowers"
+    ],
+    [
+      "acceptance-verification",
+      "Base directory for this skill: ~/.agents/skills/software-development/acceptance-verification"
+    ]
+  ]
+}

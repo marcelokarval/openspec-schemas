@@ -1,0 +1,14 @@
+Nota de promoção: preserve o modo 0600 da skill (aplique com umask 077 e confira o modo final).
+
+diff --git a/skills/project-documentation/SKILL.md b/skills/project-documentation/SKILL.md
+--- a/skills/project-documentation/SKILL.md
++++ b/skills/project-documentation/SKILL.md
+@@ -6,6 +6,8 @@
+ # Documentação de projeto
+ 
+ Comece pelo pedido, pelo público e pela fonte responsável, não por uma lista de arquivos. Descubra a convenção do projeto; não importe uma árvore de outro repositório. Se o pedido é de análise, entregue análise; se é exclusivamente documental, não altere o produto.
++
++Se o pedido é escrever ou evoluir uma especificação de comportamento, mesmo com desenho ou regra já aprovados e sem pedido de implementação, confira o root OpenSpec do projeto antes de escrever. Com root válido, use [openspec-propose](../openspec-propose/SKILL.md) para uma mudança nova ou a skill da fase na mesma mudança existente. Siga o schema resolvido e registre os deltas na mudança; esse pedido não autoriza promover a spec principal nem editar documentação periférica. Sem root, siga o fluxo do projeto sem inicializar OpenSpec por inferência. Para mera errata, localização de uma regra ou orientação em documento secundário que não define comportamento, use a tabela abaixo.
+ 
+ | Operação | Pergunta de entrada | Procedimento |
+ |---|---|---|
